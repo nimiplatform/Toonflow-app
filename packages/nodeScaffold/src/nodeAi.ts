@@ -10,6 +10,7 @@ export { invalidateNodeModels, readNodeModels, subscribeNodeModels } from "./mod
 export type NodeAiModel = {
   providerId: string;
   providerLabel: string;
+  supportsAgentTools?: boolean;
   modelId: string;
   routeId?: string;
   label: string;

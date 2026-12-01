@@ -164,7 +164,10 @@ export async function generateMedia<T extends Medium>(medium: T, input: Input, w
   const scope = currentScope();
   const signal = AbortSignal.any([wait, scope.signal]);
   const id = options.taskId ?? crypto.randomUUID();
-  const spec = await specFor(scope, medium, input, signal);
+  const spec = await specFor(scope, medium, input, signal).catch((cause: unknown) => {
+    if (signal.aborted) throw cause;
+    throw Object.assign(cause instanceof Error ? cause : new Error(String(cause)), { mediaTaskRejected: true });
+  });
   const task: Task = {
     directory: input.directory,
     outputDirectory: input.outputDirectory,
@@ -175,7 +178,18 @@ export async function generateMedia<T extends Medium>(medium: T, input: Input, w
   signal.throwIfAborted();
   await scope.client.storage.writeJson(key(id), task);
   signal.throwIfAborted();
-  const result = await scope.client.ai.scenarioJobs.submit(spec, { clientSubmissionId: id, configRef: input.modelId });
+  const result = await scope.client.ai.scenarioJobs.submit(spec, { clientSubmissionId: id, configRef: input.modelId }).catch((cause: unknown) => {
+    const code = String((cause as { reasonCode?: string })?.reasonCode ?? "")
+      .toLowerCase()
+      .replaceAll("_", "-");
+    if (
+      !signal.aborted &&
+      cause instanceof Error &&
+      ["ai-input-invalid", "ai-media-option-unsupported", "sdk-local-app-input-invalid", "ai-route-unsupported"].includes(code)
+    )
+      Object.assign(cause, { mediaTaskRejected: true });
+    throw cause;
+  });
   if (options.isCancelled?.()) await scope.client.ai.scenarioJobs.cancel(result.job.jobId, "User canceled this shot");
   return (await collect(scope, task, id, result.job.jobId, signal, options)) as { mediaType: T; path: string; mimeType: string }[];
 }
@@ -192,7 +206,17 @@ export async function resumeMedia(directory: string, id: string, wait: AbortSign
     (options?.canvasPath && options.canvasPath !== task.canvasPath)
   )
     throw new Error("此生成任务不属于当前项目节点");
-  const { job } = await scope.client.ai.scenarioJobs.lookupSubmission(id);
+  const { job } = await scope.client.ai.scenarioJobs.lookupSubmission(id).catch(async (cause: unknown) => {
+    signal.throwIfAborted();
+    const code = String((cause as { reasonCode?: string })?.reasonCode ?? "")
+      .toLowerCase()
+      .replaceAll("_", "-");
+    if (code === "ai-media-job-not-found") {
+      await options?.onStatus?.({ taskId: id, state: "failed", resumable: false, nodeId: task.nodeId, canvasPath: task.canvasPath });
+      throw new Error("无法恢复此任务。请检查项目中已保存的素材，再决定是否重新生成。");
+    }
+    throw cause;
+  });
   signal.throwIfAborted();
   return collect(scope, task, id, job.jobId, signal, options ?? {});
 }

@@ -42,6 +42,7 @@
       </div>
     </section>
     <planReview v-if="reviewQuestion && directory" :key="reviewQuestion.callId" :question="reviewQuestion" :directory="directory" @answered="answeredReview = $event" />
+    <p v-if="selectedModelChoice?.supportsAgentTools === false" class="writingModeNotice">当前配置用于对话写作。要操作画布，请选择支持工具调用的模型配置。</p>
     <messageInput
       v-show="!reviewQuestion"
       ref="input"
@@ -940,6 +941,7 @@ onBeforeUnmount(abortRequest);
 </script>
 
 <style lang="scss">
+.writingModeNotice { margin: 4px 12px; font-size: 12px; color: var(--el-text-color-secondary); }
 .agentConversation {
   display: flex;
   flex: 1;

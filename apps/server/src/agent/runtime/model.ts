@@ -67,5 +67,5 @@ export async function createAgentModel(providerId: string, modelId: string, thin
   if (!runtimeModel) throw Object.assign(new Error("模型运行时初始化失败"), { status: 503 });
   // ACT: 只关联本次运行的凭据快照；持久配置与版本仍由 SQL 管理，子 Agent 共用 runtime 时沿用同一快照。
   runtimeConfigurations.set(runtime, configured);
-  return { ...configured, runtime, runtimeModel };
+  return { ...configured, runtime, runtimeModel, supportsAgentTools: true };
 }

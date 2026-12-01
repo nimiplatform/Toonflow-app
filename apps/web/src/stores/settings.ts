@@ -195,7 +195,7 @@ export async function refreshToonflowProvider() {
   }
 }
 
-type ResolvedAiModel = { providerId: string; providerLabel: string; modelId: string; routeId?: string; label: string; contextWindow?: number; reasoningLevels?: ThinkingLevel[] };
+type ResolvedAiModel = { providerId: string; providerLabel: string; modelId: string; routeId?: string; label: string; contextWindow?: number; supportsAgentTools?: boolean; reasoningLevels?: ThinkingLevel[] };
 const availableModels = ref<ResolvedAiModel[]>([]);
 export const modelChoices = computed(() => availableModels.value.map(model => ({ ...model, value: getNodeModelKey(model) })));
 

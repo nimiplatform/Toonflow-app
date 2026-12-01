@@ -1,3 +1,4 @@
+import { supportsAgentTools } from "../../../../src-electron/textToolSupport";
 import type { NimiAppSession } from "@nimiplatform/kit/core/app-session";
 import type {
   NimiLocalAppFunctionTool,
@@ -24,13 +25,24 @@ export async function listNimiTextModels(signal?: AbortSignal): Promise<NodeAiMo
   const snapshot = await scope.client.aiConfig.get({ includeRecords: true });
   scope.signal.throwIfAborted();
   signal?.throwIfAborted();
-  return (snapshot.records ?? []).map((record) => ({
-    providerId: "nimi",
-    providerLabel: "Nimi",
-    modelId: record.configRef,
-    label: record.name,
-    protocol: "nimi",
-  }));
+  const models = await Promise.all(
+    (snapshot.records ?? []).map(async (record): Promise<NodeAiModel> => {
+      const details = record.configRef === snapshot.record?.configRef ? snapshot : await scope.client.aiConfig.get({ configRef: record.configRef });
+      const selection = details.effectiveSelections.find((row) => row.capabilityContract === "text.generate");
+      return {
+        providerId: "nimi",
+        providerLabel: "Nimi",
+        modelId: record.configRef,
+        label: record.name,
+        protocol: "nimi",
+        supportsAgentTools: supportsAgentTools(selection),
+        contextWindow: selection?.contextWindowTokens,
+      };
+    }),
+  );
+  scope.signal.throwIfAborted();
+  signal?.throwIfAborted();
+  return models;
 }
 
 export async function generateNimiText(input: NodeAiRequest, instanceSignal: AbortSignal) {

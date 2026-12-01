@@ -19,7 +19,7 @@ import type {
 } from "@nimiplatform/sdk/app";
 import type { ThinkingLevel } from "@/lib/modelReasoning";
 
-type TextConfig = { name: string; id: string; revision: string; contextWindow?: number };
+type TextConfig = { name: string; id: string; revision: string; supportsAgentTools: boolean; contextWindow?: number };
 type Pending = { accept: (value: unknown) => void; fail: (cause: unknown) => void; event?: (value: NimiLocalAppTextTurnEvent) => void };
 const pending = new Map<string, Pending>();
 let listening = false;
@@ -245,5 +245,5 @@ export async function createNimiAgentModel(providerId: string, modelId: string, 
       },
     },
   });
-  return { runtime, runtimeModel: model, provider: undefined, effectiveThinkingLevel: "off" as const };
+  return { runtime, runtimeModel: model, supportsAgentTools: config.supportsAgentTools, provider: undefined, effectiveThinkingLevel: "off" as const };
 }

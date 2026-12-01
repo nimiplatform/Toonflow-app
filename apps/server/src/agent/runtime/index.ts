@@ -174,7 +174,7 @@ export async function run(
     if (operation && !history.getBranch().some(entry => entry.type === "message")) {
       throw Object.assign(new Error("暂无可压缩的上下文"), { status: 400 });
     }
-    const { provider, runtime, runtimeModel, effectiveThinkingLevel } = await createAgentModel(providerId, modelId, thinkingLevel);
+    const { provider, runtime, runtimeModel, effectiveThinkingLevel, supportsAgentTools } = await createAgentModel(providerId, modelId, thinkingLevel);
     if (goalStart && parentFile) throw Object.assign(new Error("请在主对话中启动目标"), { status: 400 });
     const child = getSubAgentInfo(history)?.data;
     const liveTools = new Map<string, AgentToolCall>();
@@ -195,8 +195,9 @@ export async function run(
     };
     unregister = registerAgentSession(history.getSessionFile()!, active);
     if (!runId) unregisterRun = registerAgentRun({ runId: active.runId, directory: Promise.resolve(cwd), abort: active.abort, finished: finished.promise });
-    const tools = operation ? [] : await createAgentTools(cwd, canvas, question);
-    if (!operation) {
+    if (!supportsAgentTools && (goalStart || scheduled || child)) throw new Error("此操作需要可调用工具的模型配置，请在 Nimi 中选择");
+    const tools = operation || !supportsAgentTools ? [] : await createAgentTools(cwd, canvas, question);
+    if (!operation && supportsAgentTools) {
       if (isMemoryEnabled()) {
         const memoryTool = createMemoryTool();
         if (tools.some(tool => tool.name === memoryTool.name)) throw new Error("工具名称 memory 已被内置全局记忆工具占用");
@@ -245,7 +246,7 @@ export async function run(
       : "";
     const resources = await createAgentResources(cwd, tools, undefined, [instructions, scheduled
       ? "本轮由定时任务在后台触发。按任务原有范围执行；需要用户确认、缺少前台画布或其他条件时，在结果中说明具体待办，供用户回到对话处理。"
-      : ""].filter(Boolean).join("\n\n"));
+      : ""].filter(Boolean).join("\n\n"), !supportsAgentTools);
     const resendEntry = resendFrom ? history.getBranch().find((item) => item.id === resendFrom) : undefined;
     if (resendFrom && (resendEntry?.type !== "message" || resendEntry.message.role !== "user")) {
       throw Object.assign(new Error("重发消息不在当前对话中，请重新打开对话"), { status: 400 });

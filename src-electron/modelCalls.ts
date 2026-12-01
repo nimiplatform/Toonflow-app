@@ -1,3 +1,4 @@
+import { supportsAgentTools } from "./textToolSupport.js";
 import type { ChildProcess } from "node:child_process";
 import type { NimiElectronAppBusinessServices } from "@nimiplatform/kit/shell/electron/main";
 import type { NimiLocalAppTextTurnInput } from "@nimiplatform/sdk/app";
@@ -34,6 +35,7 @@ export function bindModelCalls(child: ChildProcess, services: NimiElectronAppBus
           name: snap.record.name,
           id: snap.record.configRef,
           revision: snap.revision,
+          supportsAgentTools: supportsAgentTools(selection),
           contextWindow: selection.contextWindowTokens ?? selection.requestCapacityFloorTokens,
         };
       }
