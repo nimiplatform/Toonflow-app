@@ -308,7 +308,7 @@ export async function run(
     // ACT: 历史和本轮引用共用文件能力判断与协议转换，会话只保存工作区快照路径。
     const mediaContents = new Map<string, ReturnType<typeof readAiReferences>>();
     const onPayload = session.agent.onPayload;
-    session.agent.onPayload = async (payload, requestModel) => {
+    if (provider) session.agent.onPayload = async (payload, requestModel) => {
       const body = (await onPayload?.(payload, requestModel) ?? payload) as Record<string, unknown>;
       sendUserMessage();
       const imageReferences = new Map(history.getBranch().flatMap(entry => {

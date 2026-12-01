@@ -13,7 +13,7 @@
     "email": "ltlctools@outlook.com"
   },
   "type": "module",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "pnpm@10.34.7",
   "patchedDependencies": {
     "@vue-flow/core@1.48.2": "patches/vueFlowCore.patch",
     "@vue-flow/minimap@1.5.4": "patches/vueFlowMinimap.patch",
@@ -30,8 +30,8 @@
     "packages/ext/*"
   ],
   "scripts": {
-    "dev": "bun run --filter '@toonflow/web' --filter '@toonflow/server' dev",
-    "dev:web": "bun run --filter '@toonflow/web' dev",
+    "dev": "nimi-app dev --shell electron",
+    "dev:web": "nimi-app dev --platform web",
     "dev:server": "bun run --filter '@toonflow/server' dev",
     "dev:desktop": "bun run --filter '@toonflow/desktop' dev",
     "dev:plugins": "NODE_ENV=dev bun run --filter './packages/tools/*' --filter './packages/nodes/*' --filter './packages/ext/*' build",
@@ -50,7 +50,20 @@
     "package:desktop": "bun run --cwd apps/desktop package",
     "release:desktop": "bun run apps/desktop/scripts/release.ts",
     "typecheck": "bun run --filter '@toonflow/*' typecheck",
-    "build:tools": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/tools'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/tools/*' build"
+    "build:tools": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/tools'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/tools/*' build",
+    "dev:renderer": "pnpm --dir apps/web exec vite --mode nimi-desktop --host 127.0.0.1 --port 1479 --strictPort",
+    "dev:web-renderer": "vite --config vite.web.config.ts --mode web",
+    "build:web:release": "vite build --config vite.web.config.ts --mode web-release",
+    "build:renderer": "pnpm --dir apps/web exec vite build --mode nimi-desktop --outDir ../../build/nimiRenderer",
+    "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
+    "build:electron:production": "pnpm run build:nimi-workspace && pnpm run build:renderer && pnpm run build:electron && node scripts/package-electron-production.mjs",
+    "test:app": "pnpm --filter @toonflow/web run typecheck && pnpm --filter @toonflow/server run typecheck",
+    "postinstall": "install-electron --no",
+    "dev:shell": "nimi-app dev",
+    "dev:electron": "nimi-app dev --shell electron",
+    "sync": "nimi-app sync",
+    "pack": "nimi-app pack",
+    "build:nimi-workspace": "bun run build:tools && bun run build:nodes && bun run build:ext && bun run --cwd apps/server build && node scripts/workspaceRevision.mjs"
   },
   "devDependencies": {
     "@toonflow/file": "workspace:*",
@@ -58,6 +71,26 @@
     "@types/postcss-pxtorem": "^6.1.0",
     "postcss": "^8.5.28",
     "postcss-pxtorem": "^6.1.0",
-    "typescript": "^7.0.2"
-  }
+    "typescript": "^7.0.2",
+    "@electron/packager": "20.3.0",
+    "electron": "45.4.1",
+    "esbuild": "0.28.2",
+    "vite": "8.3.8",
+    "bun": "1.4.5",
+    "pngjs": "^7.0.0",
+    "yaml": "^2.9.1",
+    "@types/node": "^24.19.2",
+    "@nimiplatform/app-tools": "0.16.0-rc.28",
+    "@nimiplatform/nimi-coding": "0.7.1"
+  },
+  "version": "2.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=24.22.3 <25.0.0"
+  },
+  "dependencies": {
+    "@nimiplatform/sdk": "0.24.0-rc.14",
+    "@nimiplatform/kit": "0.24.0-rc.23"
+  },
+  "main": "dist-electron/main.js"
 }

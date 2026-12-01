@@ -5,7 +5,14 @@ import { getConfiguredModel } from "@/utils/ai";
 import { currentIdentity } from "@/utils/multiTenant/context";
 import { t } from "@/lib/i18n";
 
-export async function getAgentModelConfiguration(providerId: string, modelId: string, thinkingLevel?: ThinkingLevel) {
+import { getRuntimePlatform } from "@/lib/platform";
+import { createNimiAgentModel, getNimiConfig } from "./nimiModel";
+
+export async function getAgentModelConfiguration(providerId:string,modelId:string,thinkingLevel?:ThinkingLevel) {
+  if(getRuntimePlatform().nimi) return getNimiConfig(providerId, modelId, thinkingLevel);
+  return getProviderConfiguration(providerId, modelId, thinkingLevel);
+}
+async function getProviderConfiguration(providerId: string, modelId: string, thinkingLevel?: ThinkingLevel) {
   const configured = await getConfiguredModel(providerId, modelId);
   const actor = currentIdentity();
   if (configured.execution && !actor) throw Object.assign(new Error("请先登录 Toonflow"), { status: 401 });
@@ -17,14 +24,15 @@ export async function getAgentModelConfiguration(providerId: string, modelId: st
   return { ...configured, actor, thinkingLevel, effectiveThinkingLevel: thinkingLevel ?? "off" };
 }
 
-const runtimeConfigurations = new WeakMap<ModelRuntime, Awaited<ReturnType<typeof getAgentModelConfiguration>>>();
+const runtimeConfigurations = new WeakMap<ModelRuntime, Awaited<ReturnType<typeof getProviderConfiguration>>>();
 
 export function getRuntimeModelConfiguration(runtime: ModelRuntime) {
   return runtimeConfigurations.get(runtime);
 }
 
 export async function createAgentModel(providerId: string, modelId: string, thinkingLevel?: ThinkingLevel) {
-  const configured = await getAgentModelConfiguration(providerId, modelId, thinkingLevel);
+  if(getRuntimePlatform().nimi) return createNimiAgentModel(providerId,modelId,thinkingLevel);
+  const configured = await getProviderConfiguration(providerId, modelId, thinkingLevel);
   const { provider, model, baseUrl } = configured;
   const runtime = await ModelRuntime.create({ credentials: new InMemoryCredentialStore(), modelsPath: null, refreshOnCreate: false });
   runtime.registerProvider(providerId, {

@@ -175,6 +175,7 @@ declare module 'vue' {
     ModelLoginGuide: typeof import('./../components/modelLoginGuide.vue')['default']
     ModelPopover: typeof import('./../components/modelPopover.vue')['default']
     MultiTenant: typeof import('./../components/settings/panels/multiTenant/index.vue')['default']
+    NimiConnection: typeof import('./../components/nimiConnection.vue')['default']
     NodeMenuSettings: typeof import('./../components/settings/panels/general/nodeMenuSettings.vue')['default']
     NodeToolsDialog: typeof import('./../components/agent/nodeToolsDialog.vue')['default']
     Personalization: typeof import('./../components/settings/panels/personalization/index.vue')['default']

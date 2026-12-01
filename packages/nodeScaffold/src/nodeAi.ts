@@ -13,7 +13,7 @@ export type NodeAiModel = {
   modelId: string;
   routeId?: string;
   label: string;
-  protocol: "openai-completions" | "openai-responses" | "anthropic-messages";
+  protocol: "nimi" | "openai-completions" | "openai-responses" | "anthropic-messages";
   contextWindow?: number;
   maxOutputTokens?: number;
 };
@@ -290,6 +290,14 @@ async function requestModel(input: NodeAiRequest, context: Context, model: Model
 
 export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
   const controller = new AbortController();
+  const nimi = inject<{
+    models(signal?: AbortSignal): Promise<NodeAiModel[]>;
+    generate(input: NodeAiRequest, signal: AbortSignal): Promise<NodeAiResult>;
+    listMedia(signal?: AbortSignal): Promise<NodeMediaModel[]>;
+    generateMedia<T extends "image" | "video" | "audio">(type: T, input: NodeImageRequest | NodeVideoRequest | NodeAudioRequest, signal: AbortSignal, options: NodeMediaTaskOptions): Promise<{ path: string; mimeType: string; mediaType: T }[]>;
+    resumeMedia(directory: string, taskId: string, signal: AbortSignal, options?: NodeMediaTaskOptions): Promise<NodeMediaResult[]>;
+    cancelMedia(directory: string, taskId: string): Promise<void>;
+  } | undefined>("nimiNodeAi", undefined);
   onScopeDispose(() => controller.abort());
   const requestSignal = (signal?: AbortSignal) => signal ? AbortSignal.any([controller.signal, signal]) : controller.signal;
   const loadedTypes = new Set<"language" | "media">();
@@ -303,17 +311,20 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
 
   async function getModels(signal?: AbortSignal, fresh = false) {
     loadedTypes.add("language");
+    if (nimi) return nimi.models(requestSignal(signal));
     return readNodeModels<NodeAiModel>("language", requestSignal(signal), fresh);
   }
 
   async function getMediaModels(signal?: AbortSignal, fresh = false) {
     loadedTypes.add("media");
+    if (nimi) return nimi.listMedia(requestSignal(signal));
     return readNodeModels<NodeMediaModel>("media", requestSignal(signal), fresh);
   }
 
   async function getMediaPrice(input: NodeMediaPriceRequest, signal?: AbortSignal, fresh = false): Promise<NodeMediaPrice | null> {
     const waitingSignal = requestSignal(signal);
     waitingSignal.throwIfAborted();
+    if (nimi) return null;
     const requestedInput = input;
     if (input.providerId === "multiTenant") {
       const selected = findNodeModel(await getMediaModels(waitingSignal, true), input);
@@ -389,6 +400,7 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
   async function generateMedia<T extends "image" | "video" | "audio">(mediaType: T, input: NodeImageRequest | NodeVideoRequest | NodeAudioRequest, signal?: AbortSignal, options: NodeMediaTaskOptions = {}) {
     const waitingSignal = requestSignal(signal);
     waitingSignal.throwIfAborted();
+    if (nimi) return nimi.generateMedia(mediaType, input, waitingSignal, options);
     if (input.providerId === "multiTenant") {
       const selected = findNodeModel(await getMediaModels(waitingSignal, true), input);
       if (!selected) throw new Error("所选模型不存在，请重新选择");
@@ -453,10 +465,12 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
   }
 
   function resumeMedia(directory: string, taskId: string, signal?: AbortSignal, options?: NodeMediaTaskOptions) {
+    if (nimi) return nimi.resumeMedia(directory, taskId, requestSignal(signal), options);
     return mediaTasks.wait(directory, taskId, requestSignal(signal), options, true);
   }
 
   async function cancelMedia(directory: string, taskId: string) {
+    if (nimi) return nimi.cancelMedia(directory, taskId);
     await fetch("/api/ai/media/tasks/cancel", {
       method: "POST", headers: { "Content-Type": "application/json", "x-toonflow-workspace": "1" },
       body: JSON.stringify({ directory, taskIds: [taskId] }), signal: AbortSignal.timeout(10000),
@@ -465,6 +479,7 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
 
   async function generate(input: NodeAiRequest): Promise<NodeAiResult> {
     const signal = requestSignal(input.signal);
+    if (nimi) return nimi.generate(input, signal);
     const callSignal = input.tools?.length ? AbortSignal.any([signal, AbortSignal.timeout(600000)]) : signal;
     const { providerId, modelId, prompt, systemPrompt, onEvent } = input;
     if (!prompt.trim()) throw new Error("请输入提示词");

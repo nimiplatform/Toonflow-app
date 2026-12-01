@@ -1,0 +1,24 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "packages/multiTenant/*"
+  - "packages/nodes/*"
+  - "packages/tools/*"
+  - "packages/teams/*"
+  - "packages/ext/*"
+patchedDependencies:
+  "@vue-flow/core@1.48.2": patches/vueFlowCore.patch
+  "@vue-flow/minimap@1.5.4": patches/vueFlowMinimap.patch
+  "@earendil-works/pi-agent-core@0.85.1": patches/piAgentCore.patch
+  "@earendil-works/pi-coding-agent@0.85.1": patches/piCodingAgent.patch
+overrides:
+  "@vue-flow/core": 1.48.2
+  "@vue-flow/minimap": 1.5.4
+  "@earendil-works/pi-agent-core": 0.85.1
+  "@earendil-works/pi-coding-agent": 0.85.1
+  "@nimiplatform/app-tools": file:.nimi/local/packages/nimiplatform-app-tools-0.16.0-rc.28.tgz
+onlyBuiltDependencies:
+  - bun
+  - esbuild
+  - protobufjs
+  - vue-demi

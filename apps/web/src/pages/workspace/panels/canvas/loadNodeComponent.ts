@@ -1,3 +1,4 @@
+import { nimiSession } from "@/lib/nimiAi";
 import type { NodeTypesObject } from "@vue-flow/core";
 import { shallowReactive, type Component } from "vue";
 import * as vueRuntime from "vue";
@@ -39,6 +40,11 @@ export function loadNodeComponent(name: string, url: string, force = false): Pro
   components.delete(name);
   // ACT: 同名节点只加载一份脚本，所有画布共享进行中的重载，避免互相清除全局导出。
   const request = (async () => {
+    if (nimiSession?.account.kind === "app-session") {
+      const { nodeAssets } = await import("@/lib/nimiWebWorkspace");
+      if (!nodeAssets[name]) throw new Error("这个节点需要在桌面端使用");
+      url = nodeAssets[name]!;
+    }
     const scriptUrl = force ? `${url}${url.includes("?") ? "&" : "?"}reload=${crypto.randomUUID()}` : url;
     const response = await fetch(scriptUrl);
     if (!response.ok) throw new Error(`节点脚本加载失败（HTTP ${response.status}）`);

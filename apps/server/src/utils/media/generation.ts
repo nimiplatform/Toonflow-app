@@ -1,3 +1,4 @@
+import { getRuntimePlatform } from "@/lib/platform";
 import { t, translateMessage } from "@/lib/i18n";
 import { mkdir, readFile, realpath, stat, unlink } from "@toonflow/file";
 import { join, relative } from "node:path";
@@ -61,6 +62,7 @@ function imageOptions(value: unknown, pattern: RegExp) {
 }
 
 export async function listMediaModels(): Promise<MediaModel[]> {
+  if (getRuntimePlatform().nimi) return [];
   if (modelGateway.enabled()) return modelGateway.catalog(["image", "video", "audio"]);
   const installedProviders = await listMediaProviders();
   installedProviders.sort((left, right) => Number(right.id === "toonflow") - Number(left.id === "toonflow"));
@@ -250,6 +252,7 @@ export async function generateMedia(
   signal?: AbortSignal,
   task?: MediaGenerationTask,
 ): Promise<GeneratedMedia[]> {
+  if (getRuntimePlatform().nimi) throw Object.assign(new Error("请使用 Nimi 的媒体生成节点"), { status: 403 });
   requireGenerationMode(task);
   const checkpoint = task?.checkpoint;
   let submitted = task?.resume === true || !!checkpoint?.providerData || checkpoint?.assetCount !== undefined || !!checkpoint?.files?.length;

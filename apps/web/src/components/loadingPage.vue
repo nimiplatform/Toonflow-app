@@ -35,12 +35,14 @@ const logoSvg = new XMLSerializer().serializeToString(logoDocument.documentEleme
 const logoElement = ref<HTMLElement>();
 const filling = ref(false);
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
-const reducedMotion = ref(motionPreference.matches);
+const reducedMotion = ref(motionPreference.matches || document.hidden);
 
-function updateMotionPreference(event: MediaQueryListEvent) {
-  reducedMotion.value = event.matches;
+function updateMotionPreference() {
+  reducedMotion.value = motionPreference.matches || document.hidden;
 }
 motionPreference.addEventListener("change", updateMotionPreference);
+document.addEventListener("visibilitychange", updateMotionPreference);
+onBeforeUnmount(() => document.removeEventListener("visibilitychange", updateMotionPreference));
 onBeforeUnmount(() => motionPreference.removeEventListener("change", updateMotionPreference));
 
 watch([() => props.active, reducedMotion], ([active, reducedMotion]) => {

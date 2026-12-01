@@ -1,0 +1,86 @@
+app_id: io.github.nimiplatform.toonflow-app
+display_name: Toonflow
+version: 2.0.0
+profile: standalone
+npm_package_name: toonflow
+cargo_package_name: toonflow-shell
+native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.toonflow-app
+package_author: HBAI-Ltd <ltlctools@outlook.com>
+submission_role: developer-submitted-input
+capability_contract_refs:
+  - text.generate
+  - image.generate
+  - video.generate
+  - audio.synthesize
+  - audio.transcribe
+  - image.upscale
+  - video.upscale
+  - audio.separate
+required_standardized_feature_refs: []
+storage_policy:
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: Toonflow workspaces within the account-specific Electron profile
+      purpose: Project settings, scripts, editable canvases, reference media and exported shots
+      expected_size_band: Kilobytes for text, up to gigabytes for video projects
+safety_profile:
+  ai:
+    direct_interaction: true
+    interaction_notice: absent
+    outputs:
+      - export_visible_marking: absent
+        exposure: exportable
+        in_product_notice: absent
+        machine_readable_marking: absent
+        modality: text
+        publication_control: not-applicable
+      - export_visible_marking: absent
+        exposure: exportable
+        in_product_notice: absent
+        machine_readable_marking: absent
+        modality: image
+        publication_control: not-applicable
+      - export_visible_marking: absent
+        exposure: exportable
+        in_product_notice: absent
+        machine_readable_marking: absent
+        modality: audio
+        publication_control: not-applicable
+      - export_visible_marking: absent
+        exposure: exportable
+        in_product_notice: absent
+        machine_readable_marking: absent
+        modality: video
+        publication_control: not-applicable
+    risk_features: []
+    subject_notice: not-applicable
+  content_descriptors: []
+  data_practices:
+    commercial_features:
+      - purchase
+      - advertising
+    publisher_direct_external_network: true
+    sensitive_data_categories: []
+    telemetry:
+      - usage-analytics
+    third_party_account: optional
+    user_content_sharing: private
+  high_impact_decision_uses: []
+  intended_audience: general
+support_manifest:
+  diagnostics_bundle_fields:
+    - app_version
+    - runtime_status
+  redaction_rules:
+    - credentials
+  user_visible_issue_categories:
+    - startup
+    - runtime
+  escalation_path: README.md#support
+  kill_switch_visibility: visible
+  recovery_instructions: Restart the App from Nimi. If the problem persists, reinstall the current admitted release.
+review_inputs:
+  manifest: nimi.app.yaml
+  build_profile: .nimi/config/build-profile.yaml
+  scaffold_boundary: .nimi/contracts/scaffold-boundary.yaml
+admission_truth: platform-owned-after-review

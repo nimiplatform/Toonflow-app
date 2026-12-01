@@ -581,3 +581,15 @@ Copyright © 2026 北京爱阿科技有限公司
 </div>
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=90&section=footer" alt="Toonflow 页脚" width="100%" />
+
+## Nimi 开发与本地验收
+
+Nimi 分支以 [HBAI-Ltd/Toonflow-app](https://github.com/HBAI-Ltd/Toonflow-app) 的 `2112d7cd65374d11ce67f64790705618c261f597` 为上游基线，保留 MIT 许可和原 Vue 画布。桌面使用 Electron、Bun 工作区服务及原插件，Web 使用独立的 HTTPS 入口。应用标识为 `io.github.nimiplatform.toonflow-app`。
+
+在仓库根目录使用 pnpm 10.34.7 和 Node 24.22.3。先按 Nimi 主仓 App Tools README 准备所选组合的完整 npm 包。开发用 tarball 存放于 `.nimi/local/packages/`，该目录不入库。安装执行 `pnpm install --frozen-lockfile` 和 `pnpm exec install-electron --no`。第一次启动桌面版前运行 `pnpm run build:nimi-workspace`，以生成内置节点、工具和工作区服务。启动入口为 `pnpm exec nimi-app dev --shell electron`。已有注册时，从 `pnpm exec nimi-app dev --list-registrations` 选择本项目，再用 `--resume` 恢复。Web 使用 `pnpm exec nimi-app dev --platform web`，HTTPS 证书位置通过环境变量提供。
+
+首次本地验收的组合为 App Tools 0.16.0-rc.28（本地修复）、SDK 0.24.0-rc.14、Kit 0.24.0-rc.23、nimi-coding 0.7.1、Vite 8.3.8、Electron 45.4.1 与 Bun 1.4.5。上游 Agent 使用 Pi。文本节点、图像节点和视频节点通过受监督的 Windows 开发窗口实测，项目落盘了中文分镜、1024 × 576 PNG 和 288 × 512 H.264 MP4。恢复同一开发注册后再次打开项目，分镜正文仍可读取。
+
+首次导入的 Windows 本地包版本为 2.0.0，SHA-256 为 `032253504fbf17f224e62b356a100db5abefd24a05bd7602962e9a85e46623f6`。Home 安装并启动了该包。该包使用面向正式 Windows Runtime 的公开原生绑定，在本机源码 Home 中未取得 Nimi Access。网页 HTTPS 和到官方账号页的跳转已实测，当前开发来源尚待 Registry 准入。未经实测的路径包括远端生成、完整 Agent 工具循环、语音生产和 macOS arm64 安装。
+
+公开发布需要已发布的 npm 依赖、受保护的发布标签、Immutable Releases 和审查后的 Registry 来源。开发产物不触发发布。当前工作区使用的本地依赖会被公开发布预检拒绝。

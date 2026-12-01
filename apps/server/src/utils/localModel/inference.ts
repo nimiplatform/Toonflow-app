@@ -1,3 +1,4 @@
+import { getRuntimePlatform } from "@/lib/platform";
 import { z } from "zod";
 import { t } from "@/lib/i18n";
 import { localModelElementBytes, localModelTensorBytes, type LocalModelRunRequest, type LocalModelRunResult, type LocalModelTensor } from "@toonflow/plugin-server/localModelInference";
@@ -36,6 +37,7 @@ function tensorError(values: Record<string, LocalModelTensor>) {
 }
 
 export async function runLocalModel(request: LocalModelRunRequest, signal?: AbortSignal): Promise<LocalModelRunResult> {
+  if (getRuntimePlatform().nimi) throw Object.assign(new Error("此工作区需要对应的 Nimi 模型能力"), { status: 409 });
   requireDirectModelAccess();
   signal?.throwIfAborted();
   const parsed = runSchema.safeParse(request);

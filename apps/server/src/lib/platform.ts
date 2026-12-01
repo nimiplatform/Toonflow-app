@@ -1,5 +1,5 @@
 // ACT: 一个进程一个宿主，由启动入口声明；子进程默认是独立服务，不继承宿主权限。
-let runtimeHost: "server" | "desktop" | "mobile" = "server";
+let runtimeHost: "server" | "desktop" | "mobile" | "nimi" = "server";
 
 export function setRuntimeHost(host: typeof runtimeHost) {
   runtimeHost = host;
@@ -17,7 +17,7 @@ export function getRuntimePlatform() {
   const local = desktop || nativeDevelopment;
 
   return {
-    os, development, desktop, mobile, local,
+    os, development, desktop, mobile, local, nimi: runtimeHost === "nimi",
     nativeDevelopment,
     browserSupported: desktop || development,
     // 独立 Linux 服务仍保留服务器工作区边界；桌面宿主始终限制 Host。

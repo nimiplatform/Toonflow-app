@@ -80,6 +80,17 @@ export function configureAgentRequests(session: AgentSession, limits?: { maxRequ
   };
 
   const streamFunction = session.agent.streamFunction;
+  if (session.model?.provider === "nimi") {
+    session.setAutoRetryEnabled(false);
+    session.agent.streamFunction = (model, context, options) => {
+      const signals = [runSignal, options?.signal].filter((value): value is AbortSignal => !!value);
+      const signal = AbortSignal.any(signals);
+      signal.throwIfAborted();
+      if (toolFailure) { const { error } = toolFailure; toolFailure = undefined; throw error; }
+      return streamFunction(model, context, { ...options, signal });
+    };
+    return;
+  }
   session.agent.streamFunction = (model, context, options) => {
     const operationSignal = options?.signal;
     // SDK 压缩后可能创建新 controller；整轮取消仍约束后续摘要、正文和重试请求。

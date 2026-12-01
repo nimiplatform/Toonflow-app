@@ -4,19 +4,20 @@ import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import components from "unplugin-vue-components/vite";
 import { ElementPlusResolver } from "unplugin-vue-components/resolvers";
-import desktopConfig from "../../electrobun.config.ts";
+import product from "../../package.json" with { type: "json" };
 import postcssConfig from "../../postcss.config.ts";
 import { i18nPlugin } from "@toonflow/i18n/vite";
 
 const serverOrigin = `http://127.0.0.1:${process.env.TOONFLOW_SERVER_PORT || 3000}`;
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => ({
+  base: mode === "nimi-desktop" ? "./" : "/",
   css: { postcss: postcssConfig },
   define: {
-    "import.meta.env.appVersion": JSON.stringify(desktopConfig.app.version),
+    "import.meta.env.appVersion": JSON.stringify(process.env.appVersion ?? product.version),
   },
   server: {
-    proxy: {
+    proxy: mode === "nimi-desktop" ? undefined : {
       "/mcp": { target: serverOrigin, changeOrigin: false },
       "/a2a": { target: serverOrigin, changeOrigin: false },
       "/api": {
@@ -41,6 +42,10 @@ export default defineConfig(({ command }) => ({
     emptyOutDir: true,
   },
   plugins: [
+    ...(mode === "nimi-desktop" ? [{
+      name: "toonflowDesktopEntry",
+      transformIndexHtml: { order: "pre" as const, handler: (html: string) => html.replace("/src/main.ts", "/src/mainDesktop.ts") },
+    }] : []),
     {
       name: "externalDependencySourcemaps",
       apply: "serve",

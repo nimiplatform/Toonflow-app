@@ -1,0 +1,150 @@
+app_id: io.github.nimiplatform.toonflow-app
+public_slug: toonflow-app
+display_name: Toonflow
+version: 2.0.0
+profile: standalone
+manifest_role: submitted-input
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:1479
+    host_source_directory: src-electron
+  web:
+    command: pnpm run dev:web-renderer
+    origin: https://127.0.0.1:4487
+    redirect_uri: https://127.0.0.1:4487/
+    client_id: io.github.nimiplatform.toonflow-app.web.dev
+    realm_environment_id: production
+    realm_url: https://realm.nimi.ai
+    official_web_url: https://nimi.ai
+    local:
+      origin: https://127.0.0.1:4487
+      redirect_uri: https://127.0.0.1:4487/
+      client_id: io.github.nimiplatform.toonflow-app.web.dev
+app_access:
+  - runtime.consume
+  - integration.provide
+  - integration.consume
+capability_contract_refs:
+  - text.generate
+  - image.generate
+  - video.generate
+  - audio.synthesize
+  - audio.transcribe
+  - image.upscale
+  - video.upscale
+  - audio.separate
+required_standardized_feature_refs: []
+storage_policy:
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: Toonflow workspaces within the account-specific Electron profile
+      purpose: Project settings, scripts, editable canvases, reference media and exported shots
+      expected_size_band: Kilobytes for text, up to gigabytes for video projects
+safety_profile:
+  intended_audience: general
+  content_descriptors: []
+  ai:
+    direct_interaction: true
+    interaction_notice: absent
+    risk_features: []
+    subject_notice: not-applicable
+    outputs:
+      - modality: text
+        exposure: exportable
+        publication_control: not-applicable
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+      - modality: image
+        exposure: exportable
+        publication_control: not-applicable
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+      - modality: audio
+        exposure: exportable
+        publication_control: not-applicable
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+      - modality: video
+        exposure: exportable
+        publication_control: not-applicable
+        in_product_notice: absent
+        export_visible_marking: absent
+        machine_readable_marking: absent
+  data_practices:
+    publisher_direct_external_network: true
+    telemetry: [usage-analytics]
+    third_party_account: optional
+    user_content_sharing: private
+    commercial_features: [purchase, advertising]
+    sensitive_data_categories: []
+  high_impact_decision_uses: []
+metadata:
+  summary: Write a script on the storyboard canvas, arrange characters and cameras, and turn individual shots into an animated short.
+  icon: packages/assets/logo.iconset/icon_512x512.png
+  release_notes: RELEASE_NOTES.md
+  author: HBAI-Ltd and Toonflow contributors
+  homepage_url: https://github.com/nimiplatform/Toonflow-app
+  support_url: https://github.com/nimiplatform/Toonflow-app/issues
+  storefront:
+    schema_version: 2
+    default_locale: zh
+    primary_genre: video-media
+    secondary_genres: [creative-studio]
+    tag_ids: [video, image, text, editing]
+    brand: { accent_color: "#418AF7", surface_tone: dark }
+    locales:
+      en:
+        display_name: Toonflow
+        tagline: Storyboard a short film on one canvas.
+        summary: Write shots, arrange visual references and keep editable screenplays and media in your project folder.
+        introduction_file: NIMI_APP.en.md
+        highlights:
+          - id: storyboard
+            title: Write on the canvas
+            description: Generate a shot description in a text node and edit the result in your project.
+            showcase_id: working-canvas
+          - id: shot-notes
+            title: Keep the shot details
+            description: Capture framing, motion and sound cues alongside a scene.
+            showcase_id: station-study
+      zh:
+        display_name: Toonflow
+        tagline: 在一张画布上写剧本、排分镜。
+        summary: 整理剧本和参考素材，把景别、动作与声音写进镜头，画布与素材随项目目录保存。
+        highlights:
+          - id: storyboard
+            title: 在节点里写分镜
+            description: 用文本节点生成镜头描述，在项目中继续编辑生成的正文。
+            showcase_id: working-canvas
+          - id: shot-notes
+            title: 记下镜头细节
+            description: 把景别、角色动作和环境音放在同一个场景中。
+            showcase_id: station-study
+    media:
+      capsule_wide:
+        default: assets/storefront/capsule.webp
+        alt: { en: Toonflow studio with an illustrated station, zh: Toonflow 工作室与车站插画 }
+      hero_banner:
+        default: assets/storefront/hero.webp
+        focal_point: { x: 0.62, y: 0.55 }
+        alt: { en: A rainy railway platform in perspective, zh: 雨夜月台与远方的列车 }
+      showcase:
+        - id: working-canvas
+          kind: poster
+          default: assets/storefront/canvas.webp
+          target_carrier: desktop
+          is_fictional_sample: true
+          title: { en: The working canvas, zh: 创作中的画布 }
+          caption: { en: A real desktop text node shows the generated station shot., zh: 实际桌面画布中的文本节点显示了生成的月台分镜。 }
+          alt: { en: Toonflow canvas with a Chinese shot description, zh: Toonflow 画布与中文镜头描述 }
+        - id: station-study
+          kind: poster
+          default: assets/storefront/shot.webp
+          target_carrier: desktop
+          is_fictional_sample: true
+          title: { en: Rain at the platform, zh: 雨夜月台 }
+          caption: { en: The desktop image node generated this fictional station using the selected local model., zh: 桌面图像节点使用所选本机模型生成的虚构月台场景。 }
+          alt: { en: A generated night platform with reflected lights and shot notes, zh: 生成的雨夜月台图像搭配分镜和音效提示 }

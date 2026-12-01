@@ -1,4 +1,6 @@
+import * as nimiMedia from "@/lib/nimiMedia";
 import { createApp, watch, type App } from "vue";
+import { nimiSession, listNimiTextModels, generateNimiText } from "@/lib/nimiAi";
 import { createPinia } from "pinia";
 import { createPersistedState } from "pinia-plugin-persistedstate";
 import type { UserSession } from "@toonflow/multi-tenant-user-web/types";
@@ -6,7 +8,7 @@ import { actualPlatform } from "@/lib/platform";
 import { pluginServerKey } from "@toonflow/plugin-server/vue";
 import { createPluginServerHost } from "@/lib/pluginServer";
 
-export async function createCreationApp(session: UserSession): Promise<App<Element>> {
+export async function createCreationApp(session?: UserSession): Promise<App<Element>> {
   // ACT: 创作端的模块会注册设备轮询和 MCP 等能力；确认身份后才加载，登录页不接触全局设置。
   const [
     { default: appRoot }, { default: router }, { loadSettings, settingsStorage, multiTenantEnabled }, { registerLanguage },
@@ -17,6 +19,7 @@ export async function createCreationApp(session: UserSession): Promise<App<Eleme
   ]);
   await loadSettings();
   const app = createApp(appRoot);
+  if (nimiSession) app.provide("nimiNodeAi", { models: listNimiTextModels, generate: generateNimiText, ...nimiMedia });
   const pluginServer = createPluginServerHost();
   app.provide(pluginServerKey, pluginServer.createServer);
   app.onUnmount(pluginServer.dispose);
@@ -24,10 +27,10 @@ export async function createCreationApp(session: UserSession): Promise<App<Eleme
   app.use(createPinia().use(createPersistedState({ storage: settingsStorage })));
   app.use(router);
   await router.isReady();
-  if (session.user?.role !== "user") app.onUnmount(registerAnonymousData());
+  if (session?.user?.role !== "user") app.onUnmount(registerAnonymousData());
   app.onUnmount(registerDownloads());
-  if (!session.publicWeb) app.onUnmount(watch(multiTenantEnabled, enabled => { if (enabled) window.location.reload(); }));
-  if (actualPlatform.isLocalDesktop && !session.publicWeb) {
+  if (!session?.publicWeb) app.onUnmount(watch(multiTenantEnabled, enabled => { if (enabled) window.location.reload(); }));
+  if (actualPlatform.isLocalDesktop && !session?.publicWeb) {
     app.onUnmount(registerDesktopProtocol());
     app.onUnmount(registerDesktopAutoUpdate());
   }

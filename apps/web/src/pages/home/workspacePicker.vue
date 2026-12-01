@@ -34,6 +34,7 @@
 </template>
 
 <script setup lang="ts">
+import { nimiSession } from "@/lib/nimiAi";
 import axios from "axios";
 import { translate } from "@toonflow/i18n/vue";
 import { onBeforeUnmount, ref } from "vue";
@@ -72,7 +73,7 @@ async function chooseDirectory(): Promise<string | null> {
       if (data.data.directory) selectedDirectory.value = data.data.directory;
       return data.data.directory;
     }
-    if (!publicWeb.value) {
+    if (nimiSession?.account.kind !== "app-session" && !publicWeb.value) {
       const { data } = await axios.post<{ code: number; data: { native: boolean; directory: string | null } }>("/api/workspaces/selectDirectory", null, { headers: { "x-toonflow-workspace": "1" } });
       if (data.data.native) {
         if (data.data.directory) selectedDirectory.value = data.data.directory;

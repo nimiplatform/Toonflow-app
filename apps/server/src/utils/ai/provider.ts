@@ -1,3 +1,4 @@
+import { getRuntimePlatform } from "@/lib/platform";
 import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
 import { getSupportedThinkingLevels, type KnownApi, type Model, type ThinkingLevelMap } from "@earendil-works/pi-ai";
 import { defaultThinkingLevels, thinkingLevels, type ThinkingLevel } from "@/lib/modelReasoning";
@@ -65,6 +66,7 @@ export function getAccountProvider() {
 }
 
 export function getConfiguredProviders() {
+  if (getRuntimePlatform().nimi) return [];
   const providers = conf.get("settings", {}).customProviders;
   const account = getAccountProvider();
   return [...(account ? [account] : []), ...(Array.isArray(providers) ? providers.filter(item => typeof item?.id !== "string" || item.id.toLowerCase() !== "toonflow") : [])];

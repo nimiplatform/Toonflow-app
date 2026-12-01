@@ -31,3 +31,7 @@ Thumbs.db
 *.keychain-db
 .tmp/
 .claude
+/.nimi/local/
+/dist-web/
+/dist-electron/
+/dist-electron-package/

@@ -92,13 +92,15 @@ export const opendir: typeof promises.opendir = async (path, options) => {
   } catch (error) { release(); throw error; }
 };
 
+type ReadOptions = Exclude<NonNullable<Parameters<typeof native.createReadStream>[1]>, string>;
+type WriteOptions = Exclude<NonNullable<Parameters<typeof native.createWriteStream>[1]>, string>;
 type PathStreamOptions<T> = Omit<T, "fd" | "fs"> & { fd?: never; fs?: never };
 
 function createPathStream<T extends native.ReadStream | native.WriteStream>(
   path: native.PathLike,
-  options: BufferEncoding | PathStreamOptions<native.ReadStreamOptions & native.WriteStreamOptions> | undefined,
+  options: BufferEncoding | PathStreamOptions<ReadOptions & WriteOptions> | undefined,
   defaultFlags: string,
-  create: (path: native.PathLike, options: native.ReadStreamOptions & native.WriteStreamOptions) => T,
+  create: (path: native.PathLike, options: ReadOptions & WriteOptions) => T,
 ) {
   const settings = typeof options === "string" ? { encoding: options } : options;
   if (settings?.fd != null || settings?.fs != null) throw new TypeError("文件流不接受外部 fd/fs；请使用 open 返回的句柄创建流");
@@ -140,10 +142,10 @@ function createPathStream<T extends native.ReadStream | native.WriteStream>(
   return stream;
 }
 
-export function createReadStream(path: native.PathLike, options?: BufferEncoding | PathStreamOptions<native.ReadStreamOptions>) {
+export function createReadStream(path: native.PathLike, options?: BufferEncoding | PathStreamOptions<ReadOptions>) {
   return createPathStream(path, options, "r", native.createReadStream);
 }
-export function createWriteStream(path: native.PathLike, options?: BufferEncoding | PathStreamOptions<native.WriteStreamOptions>) {
+export function createWriteStream(path: native.PathLike, options?: BufferEncoding | PathStreamOptions<WriteOptions>) {
   return createPathStream(path, options, "w", native.createWriteStream);
 }
 
