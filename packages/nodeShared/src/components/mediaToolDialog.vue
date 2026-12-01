@@ -61,6 +61,7 @@ import { computed, inject, onBeforeUnmount, ref, shallowRef, toRaw, useId, watch
 import { useNode, useVueFlow, type Node } from "@vue-flow/core";
 import { translate } from "@toonflow/i18n/vue";
 import { getAssetOutputs } from "@toonflow/nodes-scaffold/connection";
+import { useImageAnalysis } from "../mediaTools";
 import { useNodeModel } from "@toonflow/nodes-scaffold/nodeModel";
 import mediaToolInputs from "./mediaToolInputs.vue";
 import mediaChoicePreview from "./mediaChoicePreview.vue";
@@ -79,6 +80,7 @@ const { node } = useNode();
 const { findNode, getNodes, nodeTypes, getSelectedNodes, onMoveStart, onNodeDragStart, onSelectionStart } = useVueFlow();
 const files = useNodeFiles();
 const model = useNodeModel();
+const imageAnalysis = useImageAnalysis();
 const loadFfmpeg = useNodeFfmpeg();
 const nodeEvent = useNodeEvent();
 const getCanvas = inject<() => { id: string } | undefined>("canvas", () => undefined);
@@ -341,7 +343,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
     }
     checkSource();
     const results = await props.run(selected.id, {
-      directory, source, sourcePreviewUrl: props.src, model, workspace, values: { ...values.value }, attachments: inputs.slice(0, primaryCount),
+      directory, source, sourcePreviewUrl: props.src, model, imageAnalysis, workspace, values: { ...values.value }, attachments: inputs.slice(0, primaryCount),
       extraAttachments: inputs.slice(primaryCount), outputDirectory, signal,
       reportOutputs: previewOutputs,
       reportProgress: (completed, total) => {

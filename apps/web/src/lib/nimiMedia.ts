@@ -57,7 +57,12 @@ async function specFor(scope: NimiAppScope, medium: Medium, input: Input, signal
   if (input.other && Object.keys(input.other).length) throw new Error("此模型配置包含无法传给 Nimi 的供应商参数");
   if (medium === "image") {
     const value = input as NodeImageRequest;
-    if ((value.images?.length ?? 0) > 1) throw new Error("当前 SDK 版本只支持一个参考图像");
+    const references = value.images ?? [];
+    if (references.length > 14) throw new Error("一次生成最多可提交 14 张参考图像");
+    const referenceIds: string[] = [];
+    for (const reference of references) {
+      referenceIds.push(await upload(scope, value.directory, reference, signal));
+    }
     const config = await scope.client.aiConfig.get({ configRef: value.modelId });
     const selected = config.effectiveSelections.find((slot) => slot.capabilityContract === "image.generate");
     let size = value.size ?? "",
@@ -81,7 +86,8 @@ async function specFor(scope: NimiAppScope, medium: Medium, input: Input, signal
       quality: "",
       style: "",
       referenceImages: [],
-      referenceImageArtifactId: value.images?.[0] ? await upload(scope, value.directory, value.images[0], signal) : "",
+      referenceImageArtifactId: referenceIds.length === 1 ? referenceIds[0]! : "",
+      ...(referenceIds.length > 1 ? { referenceImageArtifactIds: referenceIds } : {}),
       mask: "",
       responseFormat: "",
     };

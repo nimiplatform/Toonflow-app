@@ -75,7 +75,7 @@ function handCrop(points: Point[]): Crop | undefined {
 
 const fingers = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [17, 0]];
 const colors = [[255, 87, 80], [247, 179, 61], [77, 203, 118], [47, 174, 241], [183, 113, 243], [183, 113, 243]];
-function drawHand(pixels: Uint8Array, width: number, height: number, points: Point[]) {
+export function drawHand(pixels: Uint8Array, width: number, height: number, points: readonly Point[]) {
   const size = Math.max(...points.map(p => Math.hypot(p.x - points[0]!.x, p.y - points[0]!.y)));
   const radius = Math.max(1, size / 75);
   function stroke(a: Point, b: Point, r: number, rgb: number[]) {

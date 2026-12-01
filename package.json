@@ -53,7 +53,7 @@
     "build:tools": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/tools'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/tools/*' build",
     "dev:renderer": "pnpm --dir apps/web exec vite --mode nimi-desktop --host 127.0.0.1 --port 1479 --strictPort",
     "dev:web-renderer": "vite --config vite.web.config.ts --mode web",
-    "build:web:release": "vite build --config vite.web.config.ts --mode web-release",
+    "build:web:release": "bun run build:nodes && vite build --config vite.web.config.ts --mode web-release",
     "build:renderer": "pnpm --dir apps/web exec vite build --mode nimi-desktop --outDir ../../build/nimiRenderer",
     "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
     "build:electron:production": "pnpm run build:nimi-workspace && pnpm run build:renderer && pnpm run build:electron && node scripts/package-electron-production.mjs",
@@ -80,17 +80,17 @@
     "pngjs": "^7.0.0",
     "yaml": "^2.9.1",
     "@types/node": "^24.19.2",
-    "@nimiplatform/app-tools": "0.16.0-rc.28",
+    "@nimiplatform/app-tools": "0.16.0-rc.31.image-analysis.1",
     "@nimiplatform/nimi-coding": "0.7.1"
   },
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "engines": {
     "node": ">=24.22.3 <25.0.0"
   },
   "dependencies": {
-    "@nimiplatform/sdk": "0.24.0-rc.14",
-    "@nimiplatform/kit": "0.24.0-rc.23"
+    "@nimiplatform/sdk": "0.24.0-rc.16.image-analysis.1",
+    "@nimiplatform/kit": "0.24.0-rc.28.image-analysis.1"
   },
   "main": "dist-electron/main.js"
 }

@@ -593,3 +593,9 @@ Nimi 分支以 [HBAI-Ltd/Toonflow-app](https://github.com/HBAI-Ltd/Toonflow-app)
 首次导入的 Windows 本地包版本为 2.0.0，SHA-256 为 `032253504fbf17f224e62b356a100db5abefd24a05bd7602962e9a85e46623f6`。Home 安装并启动了该包。该包使用面向正式 Windows Runtime 的公开原生绑定，在本机源码 Home 中未取得 Nimi Access。网页 HTTPS 和到官方账号页的跳转已实测，当前开发来源尚待 Registry 准入。未经实测的路径包括远端生成、完整 Agent 工具循环、语音生产和 macOS arm64 安装。
 
 公开发布需要已发布的 npm 依赖、受保护的发布标签、Immutable Releases 和审查后的 Registry 来源。开发产物不触发发布。当前工作区使用的本地依赖会被公开发布预检拒绝。
+
+### Windows 验收候选 2.0.1
+
+此版本使用 Nimi 隔离分支 `codex/toonflow-runtime` 的 `eba7948e8a36eaa2bc607c2c013c6afd0b655722`。本地包版本为 App Tools `0.16.0-rc.31.image-analysis.1`、SDK `0.24.0-rc.16.image-analysis.1`、Kit 和 Windows 原生绑定 `0.24.0-rc.28.image-analysis.1`。Windows 原生包使用仓库的 `build-windows-x64-source-local-development-package.mjs` 构建。此包供源码 Runtime 环境验证，公开分发仍需要正式绑定及已发布的依赖。
+
+2.0.1 本地 Windows 包的 SHA-256 为 `63f4590bdc9491921b91e30e55938f2216be998b8dc237c6b1e6c3685d56461b`。在保留源码 Home 的条件下，从 2.0.0 更新后，Home 显示 Nimi Access 已就绪，打包的 Bun 工作区服务已启动。Hosted Web ZIP 包含根入口、版本清单和九个随版本归档的内置节点脚本。手部骨架与法线图需要同时包含对应公开能力的 Runtime。

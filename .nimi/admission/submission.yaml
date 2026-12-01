@@ -1,6 +1,6 @@
 app_id: io.github.nimiplatform.toonflow-app
 display_name: Toonflow
-version: 2.0.0
+version: 2.0.1
 profile: standalone
 npm_package_name: toonflow
 cargo_package_name: toonflow-shell
@@ -13,6 +13,8 @@ capability_contract_refs:
   - video.generate
   - audio.synthesize
   - audio.transcribe
+  - vision.hand_landmarks
+  - image.normal_map
   - image.upscale
   - video.upscale
   - audio.separate

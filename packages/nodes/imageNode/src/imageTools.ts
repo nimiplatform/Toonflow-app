@@ -39,6 +39,13 @@ export async function runImageTool(id: string, context: MediaToolContext): Promi
   if (imageProductionTools.includes(tool)) return runProductionImage(tool, context);
   if (id === "normalMap") {
     const path = outputDirectory + "/normalMap.png";
+    if (context.imageAnalysis) {
+      const input = new Blob([await workspace.read(source.url)], {type: source.mimeType});
+      const png = await context.imageAnalysis.normalMap(input, values.convention === "directX" ? "directX" : "openGl", Number(values.strength), signal);
+      signal.throwIfAborted();
+      await workspace.write(path, png, true);
+      return [{ path, mimeType:"image/png", label:tool.label }];
+    }
     const options = { operation: id, convention: values.convention, strength: Number(values.strength) };
     await runMediaModelJob("image", { directory: context.directory, source: source.url, output: path, options }, signal, context.reportProgress);
     return [{ path, mimeType: "image/png", label: tool.label }];

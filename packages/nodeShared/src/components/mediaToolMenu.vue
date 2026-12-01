@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import { useImageAnalysis } from "../mediaTools";
 import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { useNode, useVueFlow } from "@vue-flow/core";
 import { translate } from "@toonflow/i18n/vue";
@@ -55,6 +56,8 @@ const getCanvas = inject<() => { id: string } | undefined>("canvas", () => undef
 const getDirectory = inject<() => string>("workspaceDirectory", () => "");
 const openModelInstaller = inject<(id: string) => Promise<boolean> | undefined>("openModelInstaller");
 const model = useNodeModel();
+const imageAnalysis = useImageAnalysis();
+const readyImageTools = shallowRef<{handPose:boolean;normalMap:boolean}>();
 const modelItems = shallowRef<Map<string, LocalModelItem>>();
 const modelError = shallowRef<Error & { status?: number }>();
 const retry = ref(0);
@@ -93,6 +96,12 @@ watch([expanded, retry], async ([shown], _, onCleanup) => {
   modelItems.value = undefined;
   modelError.value = undefined;
   try {
+    if (imageAnalysis) {
+      readyImageTools.value=undefined;
+      const ready=await imageAnalysis.ready(controller.signal);
+      if(!controller.signal.aborted)readyImageTools.value=ready;
+      return;
+    }
     const items = await model.list(controller.signal);
     if (!controller.signal.aborted) modelItems.value = new Map(items.map(item => [item.id, item]));
   } catch (error) {
@@ -130,7 +139,11 @@ const catalog = computed(() => {
     const label = translate(tool.label);
     const searchText = normalizeSearch([translate(tool.group), label, ...(tool.presets ?? []).map(preset => translate(preset.label))].join(" "));
     const item: CascadeMenuItem & { searchText: string } = { id: tool.id, label, icon: tool.icon, searchText };
-    const states = requiredModels(tool).map(modelActionState);
+    const states = imageAnalysis && tool.modelId
+      ? [tool.id === "normalMap" || tool.id === "handPose"
+        ? {disabled: !readyImageTools.value?.[tool.id], note: readyImageTools.value?.[tool.id] ? undefined : translate("请在 Nimi 中配置模型")}
+        : {disabled:true,note:translate("此工具尚未接入 Nimi")}]
+      : requiredModels(tool).map(modelActionState);
     const state = states.find(item => item.disabled) ?? states.find(item => item.note) ?? {};
     const { note } = state;
     const disabled = (!mime.value && !props.importSource) || state.disabled;
@@ -232,7 +245,9 @@ async function select(id: string) {
   const directory = getDirectory();
   const canvasId = getCanvas()?.id;
   const sameNode = () => findNode(node.id) === node && directory === getDirectory() && canvasId === getCanvas()?.id;
-  for (const modelId of requiredModels(command.tool)) {
+  if (imageAnalysis && command.tool.modelId && !(command.tool.id === "normalMap" || command.tool.id === "handPose") ) return;
+  if (imageAnalysis && (command.tool.id === "normalMap" || command.tool.id === "handPose") && !readyImageTools.value?.[command.tool.id]) return;
+  for (const modelId of imageAnalysis ? [] : requiredModels(command.tool)) {
     if (modelError.value) { retry.value++; return; }
     const item = modelItems.value?.get(modelId);
     if (!item) return;

@@ -44,7 +44,14 @@ export interface MediaToolSelection {
 
 export type MediaToolAttachment = File | { nodeId: string; path: string; name: string; mimeType: string };
 
+export interface ImageAnalysis {
+  ready(signal: AbortSignal): Promise<{ handPose: boolean; normalMap: boolean }>;
+  normalMap(source: Blob, convention: "openGl" | "directX", strength: number, signal: AbortSignal): Promise<Blob>;
+  handPose(source: Blob, signal: AbortSignal): Promise<{ width:number; height:number; hands: readonly { joints: readonly { x:number; y:number }[] }[] }>;
+}
+export function useImageAnalysis() { return inject<ImageAnalysis | undefined>("nimiImageAnalysis", undefined); }
 export interface MediaToolContext {
+  imageAnalysis?: ImageAnalysis;
   directory: string;
   source: NodeMediaValue;
   sourcePreviewUrl?: string;

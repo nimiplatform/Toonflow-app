@@ -1,3 +1,4 @@
+import { imageAnalysis } from "@/lib/nimiImageAnalysis";
 import * as nimiMedia from "@/lib/nimiMedia";
 import { createApp, watch, type App } from "vue";
 import { nimiSession, listNimiTextModels, generateNimiText } from "@/lib/nimiAi";
@@ -20,6 +21,7 @@ export async function createCreationApp(session?: UserSession): Promise<App<Elem
   await loadSettings();
   const app = createApp(appRoot);
   if (nimiSession) app.provide("nimiNodeAi", { models: listNimiTextModels, generate: generateNimiText, ...nimiMedia });
+  if (nimiSession) app.provide("nimiImageAnalysis", imageAnalysis);
   const pluginServer = createPluginServerHost();
   app.provide(pluginServerKey, pluginServer.createServer);
   app.onUnmount(pluginServer.dispose);

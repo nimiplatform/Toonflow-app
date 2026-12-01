@@ -87,7 +87,7 @@ async function act(action: () => Promise<void>) {
 async function readSelected() {
   const runtime = session.getSnapshot().runtime;
   if (runtime.status !== "connected") throw new Error("请先连接主电脑");
-  const result = await runtime.scope.client.aiConfig.get({ includeRecords: true, configRef: selected.value || undefined });
+  const result = await runtime.scope.client.aiConfig.get({ includeRecords: true, ...(selected.value ? { configRef: selected.value } : {}) });
   runtime.scope.signal.throwIfAborted();
   snapshot.value = result;
   selected.value = result.record?.configRef ?? "";

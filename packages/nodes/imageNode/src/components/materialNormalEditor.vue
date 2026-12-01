@@ -13,6 +13,7 @@
 <script setup lang="ts">
 import { onScopeDispose, ref, shallowRef, watch } from "vue";
 import { ElButton } from "element-plus";
+import { useImageAnalysis } from "@toonflow/node-shared/mediaTools";
 import type { MediaTool } from "@toonflow/node-shared/mediaTools";
 import { useNodeModel } from "@toonflow/nodes-scaffold/nodeModel";
 import { predictNormals, storeNormal } from "../materialNormals";
@@ -24,6 +25,7 @@ const source = shallowRef<HTMLImageElement>(), canvas = shallowRef<HTMLCanvasEle
 const normal = shallowRef<{ channels: Float32Array; sourcePixels: Uint8ClampedArray }>();
 const pending = shallowRef<AbortController>(), error = ref("");
 const model = useNodeModel();
+const imageAnalysis = useImageAnalysis();
 function reset() { pending.value?.abort(); pending.value = undefined; normal.value = undefined; error.value = ""; }
 watch(() => props.src, () => { reset(); emit("ready", false); });
 onScopeDispose(reset);
@@ -44,7 +46,16 @@ async function preview() {
     ctx.fillRect(Math.floor(image.naturalWidth / 2) - 128, Math.floor(image.naturalHeight / 2) - 128, 256, 256);
     const pixels = ctx.getImageData(0, 0, 256, 256).data;
     const gray = Float32Array.from({ length: 256 * 256 }, (_, i) => (pixels[i * 4]! + pixels[i * 4 + 1]! + pixels[i * 4 + 2]!) / 765);
-    const channels = await predictNormals(gray, model.run, controller.signal);
+    let channels: Float32Array;
+    if (imageAnalysis) {
+      const source=await new Promise<Blob>((resolve,reject)=>tile.toBlob(b=>b?resolve(b):reject(new Error("无法读取纹理图片")),"image/png"));
+      const png=await imageAnalysis.normalMap(source,"openGl",1,controller.signal);
+      const preview=await createImageBitmap(png);
+      try { ctx.clearRect(0,0,256,256);ctx.drawImage(preview,0,0);
+        const rgba=ctx.getImageData(0,0,256,256).data;
+        channels=Float32Array.from({length:3*256*256},(_,i)=>rgba[(i%(256*256))*4+Math.floor(i/(256*256))]!/255);
+      } finally {preview.close();}
+    } else channels = await predictNormals(gray, model.run, controller.signal);
     controller.signal.throwIfAborted();
     normal.value = { channels, sourcePixels: pixels };
   } catch (cause) { if (!controller.signal.aborted) error.value = cause instanceof Error ? cause.message : "纹理预览失败"; }

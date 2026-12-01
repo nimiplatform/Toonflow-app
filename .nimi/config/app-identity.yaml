@@ -1,6 +1,6 @@
 app_id: io.github.nimiplatform.toonflow-app
 display_name: Toonflow
-version: 2.0.0
+version: 2.0.1
 npm_package_name: toonflow
 cargo_package_name: toonflow-shell
 native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.toonflow-app

@@ -1,4 +1,5 @@
 import { IconBrush, IconGridDots, IconHandStop, IconLayersSubtract, IconMountain, IconWand } from "@tabler/icons-vue";
+import { drawHand } from "./handPose";
 import { runMediaModelJob } from "@toonflow/node-shared/mediaModelJob";
 import type { MediaTool, MediaToolContext } from "@toonflow/node-shared/mediaTools";
 import { readImageBitmap } from "./imageCanvas";
@@ -41,6 +42,18 @@ export async function runProductionImage(tool: MediaTool, context: MediaToolCont
       signal.throwIfAborted();
       await workspace.write(path, png, true);
     } finally { image.close(); canvas.width = canvas.height = 0; }
+  } else if (id === "handPose" && context.imageAnalysis) {
+    const input = new Blob([await workspace.read(source.url)], {type: source.mimeType});
+    const result = await context.imageAnalysis.handPose(input,signal);
+    const pixels=new Uint8Array(result.width*result.height*4);
+    for(const hand of result.hands)drawHand(pixels,result.width,result.height,hand.joints);
+    const canvas=document.createElement("canvas");canvas.width=result.width;canvas.height=result.height;
+    try {
+      const ctx=canvas.getContext("2d"); if(!ctx)throw new Error("无法打开图片画布");
+      ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels),result.width,result.height),0,0);
+      const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("无法保存手部骨架图")),"image/png"));
+      signal.throwIfAborted();await workspace.write(path,blob,true);
+    } finally {canvas.width=0;canvas.height=0;}
   } else {
     const options = id === "animeMask" ? { operation: id, part: Number(values.part) } : id === "lineArt" ? { operation: id, ink: values.ink } : { operation: id };
     await runMediaModelJob("image", { source: source.url, directory, output: path, options }, signal, reportProgress);
