@@ -1,6 +1,8 @@
 import axios from "axios";
 import type { NimiAppScope } from "@nimiplatform/kit/core/app-session";
-import type { NimiLocalAppScenarioJobSpec, NimiLocalAppVideoContent } from "@nimiplatform/sdk/app";
+import { createNimiLocalAppRuntimeScenarioJobClient, type NimiLocalAppScenarioJob, type NimiLocalAppScenarioJobSpec, type NimiLocalAppVideoContent } from "@nimiplatform/sdk/app";
+import { observeNimiRuntimeScenarioJob } from "@nimiplatform/sdk/runtime";
+import { ScenarioType } from "@nimiplatform/sdk/runtime/generated";
 import type { NodeImageRequest, NodeVideoRequest, NodeAudioRequest, NodeMediaModel, NodeMediaTaskOptions } from "@toonflow/nodes-scaffold/nodeAi";
 import { currentScope } from "./nimiAi";
 import useWorkspaceFiles from "./workspaceFiles";
@@ -191,7 +193,7 @@ export async function generateMedia<T extends Medium>(medium: T, input: Input, w
     throw cause;
   });
   if (options.isCancelled?.()) await scope.client.ai.scenarioJobs.cancel(result.job.jobId, "User canceled this shot");
-  return (await collect(scope, task, id, result.job.jobId, signal, options)) as { mediaType: T; path: string; mimeType: string }[];
+  return (await collect(scope, task, id, result.job, signal, options)) as { mediaType: T; path: string; mimeType: string }[];
 }
 
 export async function resumeMedia(directory: string, id: string, wait: AbortSignal, options?: NodeMediaTaskOptions) {
@@ -218,34 +220,22 @@ export async function resumeMedia(directory: string, id: string, wait: AbortSign
     throw cause;
   });
   signal.throwIfAborted();
-  return collect(scope, task, id, job.jobId, signal, options ?? {});
+  return collect(scope, task, id, job, signal, options ?? {});
 }
 
-async function collect(scope: NimiAppScope, task: Task, id: string, jobId: string, signal: AbortSignal, options: NodeMediaTaskOptions) {
-  const jobs = scope.client.ai.scenarioJobs;
+async function collect(scope: NimiAppScope, task: Task, id: string, job: NimiLocalAppScenarioJob, signal: AbortSignal, options: NodeMediaTaskOptions) {
   signal.throwIfAborted();
-  let { job } = await jobs.get(jobId);
   if (["submitted", "queued", "running"].includes(job.status)) {
-    const events = await jobs.subscribe(jobId);
-    const stop = () => {
-      void events.cancel().catch(() => {});
-    };
-    signal.addEventListener("abort", stop, { once: true });
-    try {
-      signal.throwIfAborted();
-      for await (const event of events) {
-        signal.throwIfAborted();
-        job = event.job;
-        if (["completed", "failed", "timeout", "canceled"].includes(job.status)) break;
-        await options.onStatus?.({ taskId: id, state: "running", resumable: true, nodeId: task.nodeId, canvasPath: task.canvasPath });
-      }
-    } finally {
-      signal.removeEventListener("abort", stop);
-      await events.cancel();
-    }
-    ({ job } = await jobs.get(jobId));
+    await options.onStatus?.({ taskId: id, state: "running", resumable: true, nodeId: task.nodeId, canvasPath: task.canvasPath });
   }
-  if (job.status !== "completed" || !job.artifacts.length) throw new Error(job.reasonDetail || job.reasonCode || "镜头任务没有完成");
+  const scenarioTypes = { image: ScenarioType.IMAGE_GENERATE, video: ScenarioType.VIDEO_GENERATE, audio: ScenarioType.SPEECH_SYNTHESIZE };
+  const { artifacts } = await observeNimiRuntimeScenarioJob({
+    ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai),
+    jobId: job.jobId,
+    scenarioType: scenarioTypes[task.medium],
+    signal,
+  });
+  if (!artifacts.length) throw new Error("镜头任务没有生成文件");
   const files = useWorkspaceFiles(task.directory);
   let parent = "";
   for (const part of task.outputDirectory.split("/")) {
@@ -268,7 +258,7 @@ async function collect(scope: NimiAppScope, task: Task, id: string, jobId: strin
     "audio/ogg": "ogg",
   };
   const results = [];
-  for (const artifact of job.artifacts) {
+  for (const artifact of artifacts) {
     signal.throwIfAborted();
     if (!extensions[artifact.mimeType] || !artifact.mimeType.startsWith(task.medium + "/")) throw new Error("生成文件与节点类型不一致");
     const path = `${task.outputDirectory}/${id}-${artifact.sha256}.${extensions[artifact.mimeType]}`;
