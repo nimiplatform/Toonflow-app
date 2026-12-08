@@ -1,9 +1,87 @@
+schema_version: 2
 app_id: io.github.nimiplatform.toonflow-app
 public_slug: toonflow-app
-display_name: Toonflow
-version: 2.0.2
 profile: standalone
 manifest_role: submitted-input
+carriers:
+  - native
+  - web
+surface_tone: auto
+access_mode: auth-required
+locales:
+  en:
+    display_name: Toonflow
+    summary: Write shots, extract hand pose references and turn textures into normal maps on a single storyboard canvas.
+  zh:
+    display_name: Toonflow
+    summary: 在分镜画布上写镜头、提取手势参考，把材质纹理制成法线图。画布与素材保存在项目文件夹里。
+app_access:
+  - runtime.consume
+  - remote.tunnel
+ai_slots:
+  - slot_id: main
+    capability_contract: text.generate
+    label: Script & Storyboard
+    description: Text generation and agent reasoning for scripts, shots, and storyboards.
+    required: true
+  - slot_id: image
+    capability_contract: image.generate
+    label: Image Generation
+    description: Generate storyboard frames, characters, and concept art.
+    required: false
+  - slot_id: video
+    capability_contract: video.generate
+    label: Video Generation
+    description: Turn prompts and frame references into animated video shots.
+    required: false
+  - slot_id: voice
+    capability_contract: audio.synthesize
+    label: Voiceover Speech
+    description: Synthesize narration and character voiceovers.
+    required: false
+  - slot_id: hand-pose
+    capability_contract: vision.hand_landmarks
+    label: Hand Pose Reference
+    description: Extract transparent hand joint guides from reference photos.
+    required: false
+  - slot_id: normal-map
+    capability_contract: image.normal_map
+    label: Material Normal Map
+    description: Generate OpenGL or DirectX surface normal maps from textures.
+    required: false
+remote_access:
+  mode: pc-app-tunnel
+  routes:
+    - path: /api/workspaces/list
+      methods: [GET]
+      kind: http
+    - path: /api/workspaces/check
+      methods: [GET]
+      kind: http
+    - path: /api/workspaces/files/list
+      methods: [GET]
+      kind: http
+    - path: /api/workspaces/files/read
+      methods: [GET]
+      kind: http
+    - path: /api/workspaces/files/write
+      methods: [PUT]
+      kind: http
+    - path: /api/workspaces/files/mkdir
+      methods: [POST]
+      kind: http
+    - path: /api/workspaces/files/copy
+      methods: [POST]
+      kind: http
+    - path: /api/workspaces/files/remove
+      methods: [DELETE]
+      kind: http
+    - path: /api/workspaces/files/rename
+      methods: [POST]
+      kind: http
+    - path: /api/nodes/get
+      methods: [GET]
+      kind: http
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:1479
@@ -20,28 +98,25 @@ local_development:
       origin: https://127.0.0.1:4487
       redirect_uri: https://127.0.0.1:4487/
       client_id: io.github.nimiplatform.toonflow-app.web.dev
-app_access:
-  - runtime.consume
-  - integration.provide
-  - integration.consume
-capability_contract_refs:
-  - text.generate
-  - image.generate
-  - video.generate
-  - audio.synthesize
-  - audio.transcribe
-  - vision.hand_landmarks
-  - image.normal_map
-  - image.upscale
-  - video.upscale
-  - audio.separate
-required_standardized_feature_refs: []
 storage_policy:
   kind: app-owned-os-storage
   os_storage_disclosure:
     - path_pattern: Toonflow workspaces within the account-specific Electron profile
       purpose: Project settings, scripts, editable canvases, reference media and exported shots
       expected_size_band: Kilobytes for text, up to gigabytes for video projects
+build:
+  output_dir: dist-web
+  build_command: pnpm run build:web
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/toonflow-shell-win32-x64
+      runtime_entry: payload/toonflow-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/toonflow-shell-darwin-arm64
+      runtime_entry: payload/toonflow-shell.app/Contents/MacOS/toonflow-shell
+      build_command: pnpm run build:electron:production
 safety_profile:
   intended_audience: general
   content_descriptors: []
@@ -84,7 +159,6 @@ safety_profile:
     sensitive_data_categories: []
   high_impact_decision_uses: []
 metadata:
-  summary: Write a script on the storyboard canvas, arrange characters and cameras, and turn individual shots into an animated short.
   icon: packages/assets/logo.iconset/icon_512x512.png
   release_notes: RELEASE_NOTES.md
   author: HBAI-Ltd and Toonflow contributors
@@ -92,48 +166,68 @@ metadata:
   support_url: https://github.com/nimiplatform/Toonflow-app/issues
   storefront:
     schema_version: 2
-    default_locale: zh
+    default_locale: en
     primary_genre: video-media
     secondary_genres: [creative-studio]
     tag_ids: [video, image, text, editing]
     brand: { accent_color: "#418AF7", surface_tone: dark }
     locales:
       en:
-        display_name: Toonflow
         tagline: Storyboard a short film on one canvas.
-        summary: Write shots, arrange visual references and keep editable screenplays and media in your project folder.
-        introduction_file: NIMI_APP.en.md
         highlights:
           - id: storyboard
             title: Write on the canvas
             description: Generate a shot description in a text node and edit the result in your project.
             showcase_id: working-canvas
-          - id: shot-notes
-            title: Keep the shot details
-            description: Capture framing, motion and sound cues alongside a scene.
-            showcase_id: station-study
+          - id: hand-reference
+            title: Extract a hand pose
+            description: Keep a transparent joint guide alongside the reference photo and compare them in the image node.
+            showcase_id: hand-reference
+          - id: material-normal
+            title: Turn a texture into a normal map
+            description: Preview the surface relief and export a PNG in OpenGL or DirectX format.
+            showcase_id: normal-preview
       zh:
-        display_name: Toonflow
         tagline: 在一张画布上写剧本、排分镜。
-        summary: 整理剧本和参考素材，把景别、动作与声音写进镜头，画布与素材随项目目录保存。
+        introduction_file: NIMI_APP.zh.md
         highlights:
           - id: storyboard
             title: 在节点里写分镜
             description: 用文本节点生成镜头描述，在项目中继续编辑生成的正文。
             showcase_id: working-canvas
-          - id: shot-notes
-            title: 记下镜头细节
-            description: 把景别、角色动作和环境音放在同一个场景中。
-            showcase_id: station-study
+          - id: hand-reference
+            title: 提取手势参考
+            description: 将手部关节绘制成透明参考图，在图片节点中与原图对照。
+            showcase_id: hand-reference
+          - id: material-normal
+            title: 制作材质法线图
+            description: 预览纹理的凹凸效果，按 OpenGL 或 DirectX 格式保存 PNG。
+            showcase_id: normal-preview
     media:
       capsule_wide:
         default: assets/storefront/capsule.webp
-        alt: { en: Toonflow studio with an illustrated station, zh: Toonflow 工作室与车站插画 }
+        alt: { en: Toonflow logo beside a colored hand pose guide, zh: Toonflow 标志和由彩色关节线构成的手势参考图 }
       hero_banner:
         default: assets/storefront/hero.webp
-        focal_point: { x: 0.62, y: 0.55 }
-        alt: { en: A rainy railway platform in perspective, zh: 雨夜月台与远方的列车 }
+        focal_point: { x: 0.57, y: 0.48 }
+        alt: { en: Toonflow storyboard canvas with a joint diagram and a violet surface texture, zh: Toonflow 分镜工作室的手部关节图与紫色材质纹理 }
       showcase:
+        - id: hand-reference
+          kind: poster
+          default: assets/storefront/hand-reference.webp
+          target_carrier: desktop
+          is_fictional_sample: false
+          title: { en: Compare the hand pose, zh: 对照手势与骨架 }
+          caption: { en: The desktop comparison view shows a MediaPipe sample photo alongside the generated transparent skeleton., zh: 在桌面对比视图中查看 MediaPipe 示例手部照片与生成的透明骨架。 }
+          alt: { en: Toonflow compares a hand photograph with colored segments and white joint markers., zh: Toonflow 桌面窗口左侧显示手部照片，右侧显示彩色连线和白色关节点。 }
+        - id: normal-preview
+          kind: poster
+          default: assets/storefront/normal-preview.webp
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          title: { en: Preview a material, zh: 预览材质凹凸 }
+          caption: { en: A procedural texture and its normal map appear side by side in the web workspace with relief strength selected., zh: 在网页工作区并排查看合成纹理和法线预览，按需要调整凹凸强度。 }
+          alt: { en: A gray ridged texture and its blue-violet normal map in Toonflow’s material preview., zh: Toonflow 材质预览中，灰色纹理与蓝紫色法线图并排显示。 }
         - id: working-canvas
           kind: poster
           default: assets/storefront/canvas.webp

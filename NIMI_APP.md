@@ -1,23 +1,19 @@
 # Toonflow
 
-在同一张画布上写剧本、整理参考图和编排镜头。文本、图片和视频节点的产物保存在项目中，你可以继续编辑，也可以打开项目文件夹使用素材。
+Write a script, lay out shots, and collect visual references and voiceovers on one canvas. Each project's folder holds its editable text, images and videos so you can continue working or bring the files into an editor.
 
-## 做第一个镜头
+## Make your first shot
 
-1. 在 Nimi Home 的 Toonflow 详情页打开 **AI 模型**，为文本、图像或视频选择可用的配置。回到 Toonflow 后，右下方可查看连接状态并重新打开模型配置。
-2. 选择 **新建项目**，在工作区中创建一个空文件夹。进入画布后双击空白处，选择 **文本**。
-3. 输入镜头要求，例如“用一个近景写出雨夜月台上的动作与环境音”。点击节点中的生成按钮，正文会写入项目。添加图片或视频节点可以继续制作镜头素材。模型配置和参考素材会影响可选的尺寸、时长和生成速度。
+1. Choose a model for the task you want to run. **AI models** opens Nimi Home on desktop. On the web, open **AI models** in the top bar. For a text shot, select **Script & storyboard** and apply your computer's current local model.
+2. Select **New project** and choose an empty folder. Double-click the canvas, add a **Text** node, describe the shot and select **Generate**. You can edit the result in the node.
+3. Add an **Image** node and upload a reference. Under **More**, use the hand skeleton tool in the drawing references menu to create a transparent pose guide. Use the photo-to-normal-map tool in the materials menu to preview texture detail, adjust strength, and choose OpenGL or DirectX. Each result becomes a separate image node you can compare with the original or download.
 
-在右侧对话框中也可以直接写剧本。模型配置未启用工具调用时，面板会提示当前用于对话写作；需要操作画布时，选择支持工具的配置。
+The chat panel also supports writing. Choose a model that supports tool calls if you want the assistant to change the canvas. For pose references, use a clear image with visible palms and fingers.
 
-## 项目与隐私
+## Projects and privacy
 
-桌面工作区位于 Nimi 数据根目录下，此 App 对应宿主配置的 `user-data/projects/<分区>/workspaces` 中。项目文件夹包括画布 JSON、文本和媒体。文件夹选择器显示正在使用的路径，备份时请复制整个项目文件夹。Nimi 保存账户对应的工作区标识和生成任务恢复信息。开发注册和本地安装使用单独的宿主目录。
+Project files and media stay on your primary computer. The folder picker shows their location. To back up a project, copy the entire folder. The web workspace requires a Nimi sign-in, Toonflow running on the primary computer, and permission in Nimi Home to access that workspace. You can keep editing a draft during a temporary disconnect and generate again after reconnecting. Signing out closes this workspace.
 
-本机模型在主电脑处理请求。选择云模型时，提示词与参考素材会通过所选服务处理。上游的社区、广告和可选 Toonflow 账号会访问 Toonflow 的在线服务。上游默认开启用量统计，可在隐私设置中调整。
+Local models process materials on your computer. Cloud models send the prompt and required references to the service you selected. Toonflow's optional business account and community services are separate from Nimi model settings. You can change usage reporting in privacy settings.
 
-## 当前可用范围
-
-Windows 本地开发版已验证文本分镜、图片和短视频生成。公开 Windows 安装包需要配套的正式 Nimi Runtime。在源码 Home 中，请通过本地开发入口使用。网页版需要登记来源、主电脑在线，并由用户允许连接。当前官方网页来源尚未准入。部分本地后期处理、语音和 Agent 工作流仍在适配。
-
-Toonflow 由 HBAI-Ltd 和贡献者开发，使用 MIT 许可证。反馈时请附 Toonflow 版本、操作系统、使用的入口和报错。 [项目问题跟踪](https://github.com/nimiplatform/Toonflow-app/issues)
+Some audio, post-production and automation features require additional models or desktop tools. When reporting a problem, include your version, the entry you used and the error shown. You can keep private materials out of the report. [Report an issue](https://github.com/nimiplatform/Toonflow-app/issues)

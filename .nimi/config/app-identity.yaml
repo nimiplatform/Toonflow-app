@@ -1,8 +1,0 @@
-app_id: io.github.nimiplatform.toonflow-app
-display_name: Toonflow
-version: 2.0.2
-npm_package_name: toonflow
-cargo_package_name: toonflow-shell
-native_bundle_identifier: ai.nimi.apps.io.github.nimiplatform.toonflow-app
-package_author: HBAI-Ltd <ltlctools@outlook.com>
-identity_role: scaffold-generated-authoring-input

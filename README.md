@@ -584,9 +584,11 @@ Copyright © 2026 北京爱阿科技有限公司
 
 ## Nimi 开发与本地验收
 
-Nimi 分支以 [HBAI-Ltd/Toonflow-app](https://github.com/HBAI-Ltd/Toonflow-app) 的 `2112d7cd65374d11ce67f64790705618c261f597` 为上游基线，保留 MIT 许可和原 Vue 画布。桌面使用 Electron、Bun 工作区服务及原插件，Web 使用独立的 HTTPS 入口。应用标识为 `io.github.nimiplatform.toonflow-app`。
+Nimi 分支以 [HBAI-Ltd/Toonflow-app](https://github.com/HBAI-Ltd/Toonflow-app) 的 `2112d7cd65374d11ce67f64790705618c261f597` 为上游基线，保留 MIT 许可和原 Vue 画布。桌面使用 Electron、Bun 工作区服务及原插件。网页版既可通过同机开发入口连接主电脑，也可由已准入的 HTTPS 来源托管。应用标识为 `io.github.nimiplatform.toonflow-app`。
 
-在仓库根目录使用 pnpm 10.34.7 和 Node 24.22.3。先按 Nimi 主仓 App Tools README 准备所选组合的完整 npm 包。开发用 tarball 存放于 `.nimi/local/packages/`，该目录不入库。安装执行 `pnpm install --frozen-lockfile` 和 `pnpm exec install-electron --no`。第一次启动桌面版前运行 `pnpm run build:nimi-workspace`，以生成内置节点、工具和工作区服务。启动入口为 `pnpm exec nimi-app dev --shell electron`。已有注册时，从 `pnpm exec nimi-app dev --list-registrations` 选择本项目，再用 `--resume` 恢复。Web 使用 `pnpm exec nimi-app dev --platform web`，HTTPS 证书位置通过环境变量提供。
+在仓库根目录使用 pnpm 10.34.7 和 Node 24.22.3。先按 Nimi 主仓 App Tools README 准备所选组合的完整 npm 包。本地开发的完整依赖由 `pnpm-workspace.yaml` 锁定到相邻 Nimi 仓库的 `.nimi/local/pc-wave-tarballs/`。SDK 0.24.0-rc.20、App Tools 0.16.0-rc.37、Kit 和 Windows 原生绑定 0.24.0-rc.32 的实际归档路径见该文件。安装执行 `pnpm install --frozen-lockfile` 和 `pnpm exec install-electron --no`。第一次启动桌面版前运行 `pnpm run build:nimi-workspace`，以生成内置节点、工具和工作区服务。启动入口为 `pnpm exec nimi-app dev --shell electron`。已有注册时，从 `pnpm exec nimi-app dev --list-registrations` 选择本项目，再用 `--resume` 恢复。同机 Web 使用 `pnpm exec nimi-app dev --platform web`，打开终端打印的 HTTP 地址。通过 Home 审批并登录后，可在应用顶栏进入 AI 模型设置。网页的项目文件由同账户下运行的桌面 Toonflow 提供，需要在 Home 允许相应的工作区操作。
+
+当前组合通过 `nimi-app check` 和 `nimi-app test`（Vue 与工作区服务类型检查）。Windows Electron 与本机 WebRTC 的图片节点均经公开 Scenario Job 生成透明手势 PNG 和材质法线 PNG，并将结果写回项目。桌面用同一纹理比对 OpenGL/DirectX，两图的绿色通道逐像素互补；强度 0.5 与 1 的输出斜率不同。同一项目在受管应用和网页重开后能读回结果。商店中的手势对比和材质预览来自这次实机操作。手部输入采用 [MediaPipe 的公开测试图](https://github.com/google-ai-edge/mediapipe/blob/master/third_party/external_files.bzl)，材质输入为合成纹理。
 
 首次本地验收的组合为 App Tools 0.16.0-rc.28（本地修复）、SDK 0.24.0-rc.14、Kit 0.24.0-rc.23、nimi-coding 0.7.1、Vite 8.3.8、Electron 45.4.1 与 Bun 1.4.5。上游 Agent 使用 Pi。文本节点、图像节点和视频节点通过受监督的 Windows 开发窗口实测，项目落盘了中文分镜、1024 × 576 PNG 和 288 × 512 H.264 MP4。恢复同一开发注册后再次打开项目，分镜正文仍可读取。
 
@@ -596,7 +598,7 @@ Nimi 分支以 [HBAI-Ltd/Toonflow-app](https://github.com/HBAI-Ltd/Toonflow-app)
 
 ### Windows 验收候选 2.0.1
 
-此版本使用 Nimi 隔离分支 `codex/toonflow-runtime` 的 `eba7948e8a36eaa2bc607c2c013c6afd0b655722`。本地包版本为 App Tools `0.16.0-rc.31.image-analysis.1`、SDK `0.24.0-rc.16.image-analysis.1`、Kit 和 Windows 原生绑定 `0.24.0-rc.28.image-analysis.1`。Windows 原生包使用仓库的 `build-windows-x64-source-local-development-package.mjs` 构建。此包供源码 Runtime 环境验证，公开分发仍需要正式绑定及已发布的依赖。
+此前的 2.0.1 候选包使用 Nimi 隔离分支 `codex/toonflow-runtime` 的 `eba7948e8a36eaa2bc607c2c013c6afd0b655722`。本地包版本为 App Tools `0.16.0-rc.31.image-analysis.1`、SDK `0.24.0-rc.16.image-analysis.1`、Kit 和 Windows 原生绑定 `0.24.0-rc.28.image-analysis.1`。Windows 原生包使用仓库的 `build-windows-x64-source-local-development-package.mjs` 构建。此包供源码 Runtime 环境验证，公开分发仍需要正式绑定及已发布的依赖。
 
 2.0.1 本地 Windows 包的 SHA-256 为 `63f4590bdc9491921b91e30e55938f2216be998b8dc237c6b1e6c3685d56461b`。在保留源码 Home 的条件下，从 2.0.0 更新后，Home 显示 Nimi Access 已就绪，打包的 Bun 工作区服务已启动。Hosted Web ZIP 包含根入口、版本清单和九个随版本归档的内置节点脚本。手部骨架与法线图需要同时包含对应公开能力的 Runtime。
 
@@ -604,10 +606,10 @@ Nimi 分支以 [HBAI-Ltd/Toonflow-app](https://github.com/HBAI-Ltd/Toonflow-app)
 
 在默认文本配置上，已从监督窗口右侧“新对话”发送“一句话写清晨海边的远景”并得到模型回答。曾导致 `ai-input-invalid` 的请求包含 48 个工具；其中 sandbox 路径约束中的 Unicode 转义与旧 Runtime 的正则方言不兼容。Runtime 修复提交为 `6e9615740fe74e678dbab4268b89f07a2dbd92f4`。内置 sandbox 使用两种引擎均可表达的等价控制字符范围，原有路径约束继续生效。工具模式根据 Nimi 实际配置的流式函数调用和工具结果回传支持启用；缺少该行为时显示写作模式，保留对话和用户指令。
 
-开发用完整 npm tarball 对应上列隔离分支，可在 Nimi 仓库对应版本的 SDK、Kit、App Tools 包目录运行 `pnpm pack`。Windows 源码验收包使用官方 source-local-development 构建脚本的输出、同版本 npm 包入口、README 和 LICENSE。归档位于 App 工作区的 `.nimi/local/packages/`。公开 npm 依赖、正式原生绑定及 Registry 准入仍是公开发布前置条件。
+上述候选包的完整 npm tarball 对应上列隔离分支，可在 Nimi 仓库对应版本的 SDK、Kit、App Tools 包目录运行 `pnpm pack`。Windows 源码验收包使用官方 source-local-development 构建脚本的输出、同版本 npm 包入口、README 和 LICENSE。归档位于 App 工作区的 `.nimi/local/packages/`。公开 npm 依赖、正式原生绑定及 Registry 准入仍是公开发布前置条件。
 
 2.0.2 Windows 源码验收包 SHA-256 为 `215b5fd127691e487d93303d52ca02651763b2fce1178eb319221da988221d32`。当前回归通过 `pnpm exec nimi-app dev --shell electron --resume <当前选择器>` 启动，在 App 自身 CDP 的右侧对话界面完成。2.0.2 的完整 Windows 包已产出，本轮安装验证沿用 2.0.1 的安装与授权结果。两个版本的业务验收分别记录。
 
 可复用的检查包括 `pnpm exec nimi-app check`、`pnpm exec nimi-app test`（现有 Vue 和服务端类型检查）、`pnpm run build:electron`、`pnpm exec nimi-app build --target windows-x86_64 --production`、`pnpm exec nimi-app pack --target windows-x86_64 --production`、`pnpm run build:web:release` 和 `pnpm exec nimi-app pack --storefront --rev 1 --json`。2.0.2 的 Web ZIP 已核对根入口、发布清单、版本资源路径和九个内置节点；Storefront v2 包含五张图片、265393 字节。普通本地检查与打包允许本地开发依赖，显式公开发布检查拒绝 tarball override，直至对应包发布。
 
-当前仍待实测的边界包括 macOS arm64、已准入的 Web-to-PC 登录生成与重连、语音、启用工具的模型实际多轮调用，以及在装有新增能力的 Home 中执行手部骨架和材质法线图。其他以本地 ONNX 工具为前提的后期功能仍有未迁移项。常规开发使用受监管窗口迭代，整包导入用于最终候选及打包形态专属问题。
+常规 HTTPS 托管来源的登录与重连、macOS arm64、语音和工具模型的多轮调用仍待实测。其他以本地 ONNX 工具为前提的后期功能仍有未迁移项。常规开发使用受监管窗口迭代，整包导入用于最终候选及打包形态专属问题。
