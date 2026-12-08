@@ -1,16 +1,22 @@
-export const integrationId = "io.github.nimiplatform.toonflow-app.workspace.v1";
-export const workspaceOperations = [
-  ["toonflow.projects.list", "GET", "/api/workspaces/list"],
-  ["toonflow.projects.check", "GET", "/api/workspaces/check"],
-  ["toonflow.files.list", "GET", "/api/workspaces/files/list"],
-  ["toonflow.files.read", "GET", "/api/workspaces/files/read"],
-  ["toonflow.files.write", "PUT", "/api/workspaces/files/write"],
-  ["toonflow.files.mkdir", "POST", "/api/workspaces/files/mkdir"],
-  ["toonflow.files.copy", "POST", "/api/workspaces/files/copy"],
-  ["toonflow.files.remove", "DELETE", "/api/workspaces/files/remove"],
-  ["toonflow.files.rename", "POST", "/api/workspaces/files/rename"],
-  ["toonflow.nodes.list", "GET", "/api/nodes/get"],
-] as const;
-export const chunkBytes = 96 * 1024;
-export const maxTransferBytes = 100 * 1024 * 1024;
-export type WorkspaceRequest = { params?: Record<string, string>; body?: string; upload?: string; binary?: boolean };
+export type ManifestTunnelRouteEntry = Readonly<{
+  path: string;
+  methods: readonly string[];
+  kind: "http";
+}>;
+
+/**
+ * Canonical pc-app-tunnel route allowlist for Toonflow.
+ * Must stay 1:1 with `remote_access.routes` in `nimi.app.yaml`.
+ */
+export const TOONFLOW_MANIFEST_TUNNEL_ROUTES: readonly ManifestTunnelRouteEntry[] = Object.freeze([
+  { path: "/api/workspaces/list", methods: ["GET"], kind: "http" },
+  { path: "/api/workspaces/check", methods: ["GET"], kind: "http" },
+  { path: "/api/workspaces/files/list", methods: ["GET"], kind: "http" },
+  { path: "/api/workspaces/files/read", methods: ["GET"], kind: "http" },
+  { path: "/api/workspaces/files/write", methods: ["PUT"], kind: "http" },
+  { path: "/api/workspaces/files/mkdir", methods: ["POST"], kind: "http" },
+  { path: "/api/workspaces/files/copy", methods: ["POST"], kind: "http" },
+  { path: "/api/workspaces/files/remove", methods: ["DELETE"], kind: "http" },
+  { path: "/api/workspaces/files/rename", methods: ["POST"], kind: "http" },
+  { path: "/api/nodes/get", methods: ["GET"], kind: "http" },
+]);

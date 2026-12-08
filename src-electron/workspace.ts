@@ -11,7 +11,7 @@ import type { NimiElectronAppBusinessServices } from "@nimiplatform/kit/shell/el
 export async function openWorkspace(services: NimiElectronAppBusinessServices, profile: string, packaged: boolean, signal: AbortSignal) {
   const record = "toonflow/workspace.json";
   const stored = await services.storage.readJson(record).catch((cause: unknown) => {
-    if (!["NOT_FOUND", "not-found"].includes(asNimiError(cause).reasonCode)) throw cause;
+    if (!["APP_STORAGE_ENTRY_NOT_FOUND", "NOT_FOUND", "not-found"].includes(asNimiError(cause).reasonCode)) throw cause;
     return { value: null };
   });
   let partition: string;
@@ -47,8 +47,34 @@ export async function openWorkspace(services: NimiElectronAppBusinessServices, p
     serialization: "json",
     signal,
   });
+  const closeChild = (timeoutMs = 1500): Promise<void> => {
+    if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      child.once("exit", done);
+      child.once("error", done);
+      const timer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) {
+          try { child.kill("SIGKILL"); } catch { /* already exited */ }
+        }
+        done();
+      }, timeoutMs);
+      timer.unref();
+      try {
+        child.kill();
+      } catch {
+        done();
+      }
+    });
+  };
   bindModelCalls(child, services, signal);
-  return await new Promise<{ request(request: Request): Promise<Response> }>((resolveReady, reject) => {
+  return await new Promise<{ request(request: Request): Promise<Response>; close(timeoutMs?: number): Promise<void> }>((resolveReady, reject) => {
     child.once("error", reject);
     child.once("exit", (code, reason) => reject(new Error(`Toonflow workspace stopped (${code ?? reason})`)));
     child.once("message", (message) => {
@@ -60,6 +86,7 @@ export async function openWorkspace(services: NimiElectronAppBusinessServices, p
       }
       const origin = "http://127.0.0.1:" + port;
       resolveReady({
+        close: closeChild,
         async request(request) {
           const url = new URL(request.url);
           const headers = new Headers();

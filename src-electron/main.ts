@@ -1,8 +1,16 @@
 import path from 'node:path';
 import { existsSync } from 'node:fs';
-import type { NimiElectronAppBusinessServices } from '@nimiplatform/kit/shell/electron/main';
-import { provideWorkspace } from './workspaceProvider.js';
+import type {
+  NimiElectronAppBusinessServices,
+  NimiElectronLocalAppTunnelProxy,
+  RegisteredNimiElectronAppBridge,
+} from '@nimiplatform/kit/shell/electron/main';
 import { openWorkspace } from './workspace.js';
+import {
+  TOONFLOW_TUNNEL_ROUTES,
+  createTunnelWorkspaceForwarder,
+  type TunnelWorkspaceForwarder,
+} from './tunnelBridge.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { app, BrowserWindow, ipcMain, Menu, protocol, session, webContents } from 'electron';
 import { configureNimiElectronAppHostProfile } from '@nimiplatform/kit/shell/electron/host-profile';
@@ -30,7 +38,7 @@ const {
 } = await import('@nimiplatform/kit/shell/electron/main');
 
 const APP_ID = 'io.github.nimiplatform.toonflow-app';
-const NATIVE_BUNDLE_IDENTIFIER = "ai.nimi.apps.io.github.nimiplatform.toonflow-app";
+const NATIVE_BUNDLE_IDENTIFIER = 'ai.nimi.apps.io.github.nimiplatform.toonflow-app';
 const IS_PRODUCTION_BUNDLE = typeof __NIMI_ELECTRON_PRODUCTION__ !== 'undefined'
   && __NIMI_ELECTRON_PRODUCTION__;
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -45,51 +53,131 @@ const rendererUrl = developmentRendererUrl || productionRendererUrl;
 const allowedRendererUrls = [rendererUrl];
 let resettingRenderer = false;
 let quitting = false;
+let quitCleanupDone = false;
+let quitCleanupInFlight = false;
+let sessionGeneration = 0;
+let bridge: RegisteredNimiElectronAppBridge | undefined;
 let attached: NimiElectronAppBusinessServices | undefined;
 let lifetime = new AbortController();
 let workspace: ReturnType<typeof openWorkspace> | undefined;
+let tunnelForwarder: TunnelWorkspaceForwarder | undefined;
+let tunnelProxy: NimiElectronLocalAppTunnelProxy | undefined;
 
-function detach() {
-  lifetime.abort();
-  attached = undefined;
+async function detach(): Promise<void> {
+  sessionGeneration += 1;
+  const closingProxy = tunnelProxy;
+  tunnelProxy = undefined;
+  const closingForwarder = tunnelForwarder;
+  tunnelForwarder = undefined;
+  const closingWorkspace = workspace;
   workspace = undefined;
+  const closingLifetime = lifetime;
+  attached = undefined;
   lifetime = new AbortController();
+
+  await closingProxy?.close().catch(() => undefined);
+  await closingForwarder?.close().catch(() => undefined);
+  closingLifetime.abort();
+  await closingWorkspace?.then((handle) => handle.close(), () => undefined).catch(() => undefined);
 }
 
-
-app.setName("Toonflow");
+app.setName('Toonflow');
 if (process.platform === 'win32') {
   app.setAppUserModelId(IS_PRODUCTION_BUNDLE ? NATIVE_BUNDLE_IDENTIFIER : `ai.nimi.dev.apps.${APP_ID}`);
 }
 const chromeHost = createNimiElectronAppChromeHost({
-  metadata: { name: "Toonflow", version: app.getVersion() },
-  allowedRendererUrls, app,
+  metadata: { name: 'Toonflow', version: app.getVersion() },
+  allowedRendererUrls,
+  app,
   appCommands: [{ id: 'app.nimi-account', menu: 'file', labels: { en: 'Nimi account', zh: 'Nimi 账号' } }],
-  menu: { buildFromTemplate: template => Menu.buildFromTemplate(template as Electron.MenuItemConstructorOptions[]), setApplicationMenu: menu => Menu.setApplicationMenu(menu as Electron.Menu | null) },
+  menu: {
+    buildFromTemplate: (template) => Menu.buildFromTemplate(template as Electron.MenuItemConstructorOptions[]),
+    setApplicationMenu: (menu) => Menu.setApplicationMenu(menu as Electron.Menu | null),
+  },
 });
 registerNimiElectronAppAssetProtocolScheme(protocol);
 
 void app.whenReady().then(async () => {
   if (process.platform === 'darwin' && !IS_PRODUCTION_BUNDLE && windowIcon) app.dock?.setIcon(windowIcon);
-  registerNimiElectronAppBridge({
+
+  const activeBridge = registerNimiElectronAppBridge({
     chromeHost,
     appId: APP_ID,
     allowedRendererUrls,
     assetMediaPlatform: { protocol, webRequest: session.defaultSession.webRequest, webContents },
     ipcMain,
-    onSessionReady: services => {
+    onSessionReady: (services) => {
       attached = services;
+      const generation = sessionGeneration;
       const signal = lifetime.signal;
-      provideWorkspace(services.integration, async req => {
+      void startTunnelForActiveSession(generation, services, signal).catch((error: unknown) => {
+        if (quitting || generation !== sessionGeneration) return;
+        process.stderr.write(`[toonflow-tunnel] ${error instanceof Error ? error.message : String(error)}\n`);
+      });
+    },
+    onSessionInvalidated: () => {
+      void detach();
+      resetAccountScopedRenderer();
+    },
+  });
+  bridge = activeBridge;
+
+  async function startTunnelForActiveSession(
+    generation: number,
+    services: NimiElectronAppBusinessServices,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const previousProxy = tunnelProxy;
+    tunnelProxy = undefined;
+    await previousProxy?.close().catch(() => undefined);
+
+    const previousForwarder = tunnelForwarder;
+    tunnelForwarder = undefined;
+    await previousForwarder?.close().catch(() => undefined);
+
+    if (quitting || generation !== sessionGeneration || signal.aborted) return;
+
+    const forwarder = await createTunnelWorkspaceForwarder({
+      routes: TOONFLOW_TUNNEL_ROUTES,
+      dispatch: async (req) => {
         signal.throwIfAborted();
         workspace ??= openWorkspace(services, app.getPath('userData'), IS_PRODUCTION_BUNDLE, signal);
         return (await workspace).request(req);
-      }, app.getPath('temp'), signal);
-    },
-    onSessionInvalidated: () => { detach(); resetAccountScopedRenderer(); },
-  });
+      },
+    });
+    if (quitting || generation !== sessionGeneration || signal.aborted) {
+      await forwarder.close().catch(() => undefined);
+      return;
+    }
+    tunnelForwarder = forwarder;
+    try {
+      const proxy = await activeBridge.startLocalAppTunnel({
+        baseUrl: forwarder.baseUrl,
+        routes: TOONFLOW_TUNNEL_ROUTES,
+        locationPolicy: 'strip',
+        onClosed: () => {
+          if (tunnelProxy === proxy) tunnelProxy = undefined;
+          if (tunnelForwarder === forwarder) {
+            tunnelForwarder = undefined;
+            void forwarder.close().catch(() => undefined);
+          }
+        },
+      });
+      if (quitting || generation !== sessionGeneration || signal.aborted) {
+        await proxy.close().catch(() => undefined);
+        await forwarder.close().catch(() => undefined);
+        return;
+      }
+      tunnelProxy = proxy;
+    } catch (error) {
+      if (tunnelForwarder === forwarder) tunnelForwarder = undefined;
+      await forwarder.close().catch(() => undefined);
+      throw error;
+    }
+  }
+
   const origin = new URL(rendererUrl).origin;
-  protocol.handle('http', async request => {
+  protocol.handle('http', async (request) => {
     const url = new URL(request.url);
     if (url.origin !== origin) return session.defaultSession.fetch(request, { bypassCustomProtocolHandlers: true });
     if (url.pathname.startsWith('/api/')) {
@@ -118,7 +206,24 @@ void app.whenReady().then(async () => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin' && !resettingRenderer && BrowserWindow.getAllWindows().length === 0) app.quit();
 });
-app.on('before-quit', () => { quitting = true; detach(); });
+app.on('before-quit', (event) => {
+  if (quitCleanupDone) return;
+  event.preventDefault();
+  if (quitCleanupInFlight) return;
+  quitCleanupInFlight = true;
+  quitting = true;
+  void (async () => {
+    try {
+      await detach();
+      const activeBridge = bridge;
+      bridge = undefined;
+      activeBridge?.unregister();
+    } finally {
+      quitCleanupDone = true;
+      app.quit();
+    }
+  })();
+});
 
 // A revoked/account-changed scope must not leave renderer timers or queued
 // promises alive to use the rebound Host. This does not run on normal renewal.
@@ -131,7 +236,9 @@ function resetAccountScopedRenderer(): void {
     void createMainWindow().catch((error: unknown) => {
       process.stderr.write(`[nimi-app-session-reset] ${error instanceof Error ? error.message : String(error)}\n`);
     });
-  } finally { resettingRenderer = false; }
+  } finally {
+    resettingRenderer = false;
+  }
 }
 
 async function createMainWindow(): Promise<void> {
@@ -141,7 +248,7 @@ async function createMainWindow(): Promise<void> {
     height: 780,
     minWidth: 360,
     minHeight: 560,
-    title: "Toonflow",
+    title: 'Toonflow',
     icon: windowIcon,
     autoHideMenuBar: true,
     webPreferences: {

@@ -1,10 +1,10 @@
-import { supportsAgentTools } from "./textToolSupport.js";
+import { selectionContextWindowTokens, supportsAgentTools } from "./textToolSupport.js";
 import type { ChildProcess } from "node:child_process";
 import type { NimiElectronAppBusinessServices } from "@nimiplatform/kit/shell/electron/main";
 import type { NimiLocalAppTextTurnInput } from "@nimiplatform/sdk/app";
 
 type Call =
-  | { kind: "config"; id: string; configRef: string }
+  | { kind: "config"; id: string; slotId?: string }
   | { kind: "image"; id: string; mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp"; data: string }
   | { kind: "turn"; id: string; input: NimiLocalAppTextTurnInput }
   | { kind: "cancel"; id: string };
@@ -28,15 +28,24 @@ export function bindModelCalls(child: ChildProcess, services: NimiElectronAppBus
     void (async () => {
       signal.throwIfAborted();
       if (call.kind === "config") {
-        const snap = await services.aiConfig.get({ configRef: call.configRef });
+        const slotId = call.slotId || "main";
+        const snap = await services.aiConfig.get({ slotId });
         const selection = snap.effectiveSelections.find((row) => row.capabilityContract === "text.generate");
-        if (!snap.record || selection?.state !== "ready") throw new Error("请先在 Nimi 配置可用的文本模型");
+        if (selection?.state !== "ready") throw new Error("请先在 Nimi 配置可用的文本模型");
+        const modelName =
+          selection.resource?.oneofKind === "local"
+            ? selection.resource.local.label || "Local Model"
+            : selection.resource?.oneofKind === "cloud"
+              ? selection.resource.cloud.target.label || selection.resource.cloud.target.target.modelId || "Cloud Model"
+              : selection.resource?.oneofKind === "external"
+                ? selection.resource.external.target.displayName || selection.resource.external.target.modelName || "External Model"
+                : "Nimi Model";
         return {
-          name: snap.record.name,
-          id: snap.record.configRef,
+          name: modelName,
+          id: snap.record?.slotId || slotId,
           revision: snap.revision,
           supportsAgentTools: supportsAgentTools(selection),
-          contextWindow: selection.contextWindowTokens ?? selection.requestCapacityFloorTokens,
+          contextWindow: selectionContextWindowTokens(selection),
         };
       }
       if (call.kind === "image") {

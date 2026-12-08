@@ -66,7 +66,8 @@ function callHost<T>(request: object, signal?: AbortSignal, event?: Pending["eve
 
 export function getNimiConfig(providerId: string, modelId: string, thinking?: ThinkingLevel) {
   if (providerId !== "nimi" || (thinking && thinking !== "off")) throw new Error("请在 Toonflow 中选择 Nimi 模型配置");
-  return callHost<TextConfig>({ kind: "config", configRef: modelId });
+  const slotId = modelId && /^[a-z][a-z0-9_-]{0,31}$/u.test(modelId) ? modelId : "main";
+  return callHost<TextConfig>({ kind: "config", slotId });
 }
 
 async function replay(context: Context, signal?: AbortSignal) {
@@ -167,7 +168,7 @@ export async function createNimiAgentModel(providerId: string, modelId: string, 
       output.push({ type: "start", partial: message });
       let done = false;
       await callHost(
-        { kind: "turn", input: { configuration: { configRef: model.id, expectedRevision: config.revision }, messages, tools } },
+        { kind: "turn", input: { selection: { slotId: model.id || "main", expectedRevision: config.revision }, messages, tools } },
         options?.signal,
         (event) => {
           if (event.type === "failed")
@@ -239,7 +240,7 @@ export async function createNimiAgentModel(providerId: string, modelId: string, 
       apiKey: {
         name: "Nimi",
         resolve: async ({ signal }) => {
-          await callHost({ kind: "config", configRef: model.id }, signal);
+          await callHost({ kind: "config", slotId: model.id || "main" }, signal);
           return { auth: {}, source: "Nimi app session" };
         },
       },
