@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { basename } from "node:path";
 import { defineConfig } from "vite";
+import { parseAppManifestV2, projectShellBootstrapFromManifest } from "@nimiplatform/app-tools/vite";
 import vue from "@vitejs/plugin-vue";
 import components from "unplugin-vue-components/vite";
 import { ElementPlusResolver } from "unplugin-vue-components/resolvers";
@@ -10,11 +12,19 @@ import { i18nPlugin } from "@toonflow/i18n/vite";
 
 const serverOrigin = `http://127.0.0.1:${process.env.TOONFLOW_SERVER_PORT || 3000}`;
 
-export default defineConfig(({ command, mode }) => ({
+export default defineConfig(({ command, mode }) => {
+  const desktopBootstrap = mode === "nimi-desktop"
+    ? projectShellBootstrapFromManifest(
+        parseAppManifestV2(readFileSync(new URL("../../nimi.app.yaml", import.meta.url), "utf8")),
+        { carrier: "native" },
+      )
+    : undefined;
+  return {
   base: mode === "nimi-desktop" ? "./" : "/",
   css: { postcss: postcssConfig },
   define: {
     "import.meta.env.appVersion": JSON.stringify(process.env.appVersion ?? product.version),
+    ...(desktopBootstrap ? { __NIMI_APP_SHELL_BOOTSTRAP__: JSON.stringify(desktopBootstrap) } : {}),
   },
   server: {
     proxy: mode === "nimi-desktop" ? undefined : {
@@ -77,4 +87,5 @@ export default defineConfig(({ command, mode }) => ({
       ],
     }),
   ],
-}));
+  };
+});
