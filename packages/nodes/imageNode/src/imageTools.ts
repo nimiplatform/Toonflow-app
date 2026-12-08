@@ -22,7 +22,7 @@ export const imageTools: MediaTool[] = markMessages<MediaTool[]>([
   { id: "ormbg", modelId: "ormbg", label: "去除背景", icon: IconBackground, group: "抠图", sourceMimeTypes: imageTypes },
   { id: "depthAnything", modelId: "depthAnything", label: "生成深度图", icon: IconFocus2, group: "制作贴图", sourceMimeTypes: imageTypes, editor: imageDepthEditor,
     fields: [{ key: "depthDirection", label: "深度图明暗", type: "select", value: "nearWhite", options: [{ value: "nearWhite", label: "近处亮，远处暗" }, { value: "farWhite", label: "近处暗，远处亮" }] }] },
-  { id: "normalMap", modelId: "deepBump", label: "照片转法线图", icon: IconCube, group: "制作贴图", sourceMimeTypes: imageTypes,
+  { id: "normalMap", directOutputFile: "normalMap.png", modelId: "deepBump", label: "照片转法线图", icon: IconCube, group: "制作贴图", sourceMimeTypes: imageTypes,
     editor: materialNormalEditor, fields: [
       { key: "convention", label: "法线方向", type: "select", value: "openGl", options: [{ value: "openGl", label: "OpenGL（Y+）" }, { value: "directX", label: "DirectX（Y−）" }] },
       { key: "strength", label: "凹凸强度", type: "number", min: 0.1, max: 2, step: 0.1, value: 1 }] },

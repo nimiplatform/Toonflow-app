@@ -54,7 +54,7 @@
             <el-button
               class="sendButton"
               :icon="running ? IconPlayerStop : IconArrowUp"
-              :disabled="costBlocked || cancelling || deleting || uploading || transcribing || actions?.processing || (!generating && !pendingRecovery && (!generationPrompt || !selectedModel))"
+              :disabled="!ai.runtimeOnline.value || costBlocked || cancelling || deleting || uploading || transcribing || actions?.processing || (!generating && !pendingRecovery && (!generationPrompt || !selectedModel))"
               :title="running ? '停止生成' : pendingRecovery ? '复查任务' : '生成音频'"
               :aria-label="running ? '停止生成' : pendingRecovery ? '复查任务' : '生成音频'"
               @click="running ? generationState.cancel().catch(error => showNodeError(error, '停止生成失败')) : startGeneration().catch(error => showNodeError(error, '音频生成失败'))" />

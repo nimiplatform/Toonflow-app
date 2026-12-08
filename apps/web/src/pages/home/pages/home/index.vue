@@ -23,7 +23,7 @@
               </div>
               <div class="sendActions">
                 <modelPopover v-model="selectedModel" v-model:reasoningEffort="reasoningEffort" class="modelSelect" :disabled="disabled" />
-                <el-button class="sendButton" type="primary" :circle="!!workspaceDirectory" :icon="workspaceDirectory ? IconArrowUp : IconFolder" :loading="loading" :disabled="disabled || (!!workspaceDirectory && pendingPastes > 0)" :aria-label="workspaceDirectory ? '发送' : '选择工作目录'" @click="workspaceDirectory ? submit() : promptWorkspacePicker?.chooseDirectory()">
+                <el-button class="sendButton" type="primary" :circle="!!workspaceDirectory" :icon="workspaceDirectory ? IconArrowUp : IconFolder" :loading="loading" :disabled="!nimiRuntimeOnline || disabled || (!!workspaceDirectory && pendingPastes > 0)" :aria-label="workspaceDirectory ? '发送' : '选择工作目录'" @click="workspaceDirectory ? submit() : promptWorkspacePicker?.chooseDirectory()">
                   <template v-if="!workspaceDirectory" #default>选择工作目录</template>
                 </el-button>
               </div>
@@ -60,6 +60,7 @@
 import { locale, translate } from "@toonflow/i18n/vue";
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { ElMessage, type InputInstance } from "element-plus";
+import { nimiRuntimeOnline, isRemoteNimiCarrier } from "@/lib/nimiAi";
 import { getReadableFileMimeType, readableFileAccept } from "@toonflow/server/documentFormats";
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
 import type { ExplorePage, ExploreProject } from "@toonflow/server/channel";
@@ -117,7 +118,7 @@ const placeholderPhrases = [
 const promptPlaceholder = ref(translate(placeholderPhrases[0]!));
 
 onMounted(() => {
-  void loadExploreProjects();
+  if (!isRemoteNimiCarrier) void loadExploreProjects();
   window.addEventListener("dragend", clearAttachmentDrag, true);
   window.addEventListener("drop", clearAttachmentDrag, true);
   window.addEventListener("blur", clearAttachmentDrag);
@@ -178,7 +179,7 @@ async function loadExploreProjects() {
 }
 
 function submit() {
-  if (pendingPastes.value) return;
+  if (!nimiRuntimeOnline.value || pendingPastes.value) return;
   emit("create", { directory: workspaceDirectory.value, prompt: prompt.value, attachments: [...promptAttachments.value], model: selectedModel.value, reasoningEffort: reasoningEffort.value });
 }
 

@@ -117,3 +117,5 @@ body,
 *::-webkit-scrollbar-track {
   background-color: transparent;
 }
+
+body.toonflowWeb { --toonflow-workspace-height: calc(100dvh - 44px); }

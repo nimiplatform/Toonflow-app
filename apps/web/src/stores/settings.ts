@@ -1,4 +1,4 @@
-import { nimiSession, listNimiTextModels } from "@/lib/nimiAi";
+import { isNimiActive, isRemoteNimiCarrier, currentScope, listNimiTextModels } from "@/lib/nimiAi";
 import axios from "axios";
 import { normalizeLocale } from "@toonflow/i18n";
 import { computed, nextTick, ref, watch } from "vue";
@@ -167,7 +167,7 @@ export async function refreshToonflowProvider() {
   toonflowProviderError.value = "";
   toonflowProviderLoading.value = false;
   const token = toonflowAccountToken.value;
-  if (nimiSession || multiTenantEnabled.value || !token) { providerRequest = undefined; return; }
+  if (isNimiActive() || multiTenantEnabled.value || !token) { providerRequest = undefined; return; }
   const request = new AbortController();
   providerRequest = request;
   toonflowProviderLoading.value = true;
@@ -205,7 +205,7 @@ function applyModelReasoning(models: ResolvedAiModel[]) {
 
 export async function refreshModelChoices(fresh = false, signal?: AbortSignal) {
   const version = multiTenantVersion;
-  const models = nimiSession ? await listNimiTextModels(signal) : await readNodeModels<ResolvedAiModel>("language", signal, fresh);
+  const models = isNimiActive() ? await listNimiTextModels(signal) : await readNodeModels<ResolvedAiModel>("language", signal, fresh);
   if (version === multiTenantVersion) applyModelReasoning(models);
 }
 
@@ -216,15 +216,14 @@ subscribeNodeModels(type => {
 
 export async function loadSettings() {
   if (settingsReady) return;
-  if (nimiSession?.account.kind === "app-session") {
-    const runtime=nimiSession.getSnapshot().runtime;
-    if(runtime.status!=="connected")throw new Error("请先连接主电脑");
-    const stored=await runtime.scope.client.storage.readJson("toonflow/webSettings.json").catch((cause:unknown)=>{
-      if(!["NOT_FOUND","not-found"].includes(String((cause as {reasonCode?:string})?.reasonCode)))throw cause;
-      return {value:null};
+  if (isRemoteNimiCarrier) {
+    const scope = currentScope();
+    const stored = await scope.client.storage.readJson("toonflow/webSettings.json").catch((cause: unknown) => {
+      if ((cause as { reasonCode?: string })?.reasonCode !== "APP_STORAGE_ENTRY_NOT_FOUND") throw cause;
+      return { value: null };
     });
-    runtime.scope.signal.throwIfAborted();settings.value=(stored.value as Record<string,unknown>|null)??{};
-    await refreshModelChoices();await nextTick();settingsReady=true;return;
+    scope.signal.throwIfAborted(); settings.value = (stored.value as Record<string, unknown> | null) ?? {};
+    await refreshModelChoices(); await nextTick(); settingsReady = true; return;
   }
   const { data, headers } = await axios.get("/api/settings/get", { headers: { "Cache-Control": "no-cache", "x-toonflow-workspace": "1" } });
   if (settingsReady) return;
@@ -247,12 +246,11 @@ export function saveSettings(update?: (current: Record<string, unknown>) => Reco
     const patch = update?.(settings.value);
     if (update && !patch) return false;
     const requestedSettings = { ...settings.value, ...patch };
-    if(nimiSession?.account.kind==="app-session"){
-      const runtime=nimiSession.getSnapshot().runtime;
-      if(runtime.status!=="connected")throw new Error("工作区已断开，请重新连接主电脑");
-      await runtime.scope.client.storage.writeJson("toonflow/webSettings.json",JSON.parse(JSON.stringify(requestedSettings)));
-      runtime.scope.signal.throwIfAborted();
-      if(patch)settings.value=requestedSettings;
+    if (isRemoteNimiCarrier) {
+      const scope = currentScope();
+      await scope.client.storage.writeJson("toonflow/webSettings.json", JSON.parse(JSON.stringify(requestedSettings)));
+      scope.signal.throwIfAborted();
+      if (patch) settings.value = requestedSettings;
       return true;
     }
     const requestedMultiTenantVersion = multiTenantVersion;

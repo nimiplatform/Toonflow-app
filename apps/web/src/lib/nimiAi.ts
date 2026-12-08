@@ -1,5 +1,7 @@
-import { supportsAgentTools } from "../../../../src-electron/textToolSupport";
-import type { NimiAppSession } from "@nimiplatform/kit/core/app-session";
+import { shallowRef } from "vue";
+import { selectionContextWindowTokens, supportsAgentTools } from "../../../../src-electron/textToolSupport";
+import type { NimiAppScope, NimiShellElement } from "@nimiplatform/app-shell";
+import type { NimiAIConfigEffectiveSelection } from "@nimiplatform/sdk/ai";
 import type {
   NimiLocalAppFunctionTool,
   NimiLocalAppTextMessage,
@@ -9,47 +11,69 @@ import type {
 } from "@nimiplatform/sdk/app";
 import type { NodeAiRequest, NodeAiModel } from "@toonflow/nodes-scaffold/nodeAi";
 
-export let nimiSession: NimiAppSession | undefined;
-export function setNimiSession(session: NimiAppSession) {
-  nimiSession = session;
+export const TOONFLOW_SLOT_BY_CONTRACT: Readonly<Record<string, string>> = Object.freeze({
+  "text.generate": "main",
+  "image.generate": "image",
+  "video.generate": "video",
+  "audio.synthesize": "voice",
+  "vision.hand_landmarks": "hand-pose",
+  "image.normal_map": "normal-map",
+});
+
+export const nimiRuntimeOnline = shallowRef(true);
+export let nimiShell: NimiShellElement | undefined;
+export let isRemoteNimiCarrier = false;
+
+export function setNimiShell(shell: NimiShellElement, remote: boolean) {
+  nimiShell = shell;
+  isRemoteNimiCarrier = remote;
 }
 
-export function currentScope() {
-  const runtime = nimiSession?.getSnapshot().runtime;
-  if (runtime?.status !== "connected") throw new Error("请先连接 Nimi 主电脑");
-  return runtime.scope;
+export function isNimiActive(): boolean {
+  return nimiShell !== undefined;
+}
+
+export function currentScope(): NimiAppScope {
+  const scope = nimiShell?.scope;
+  if (!scope) throw new Error("请先连接 Nimi 主电脑");
+  return scope;
+}
+
+export function labelForSelection(selection: NimiAIConfigEffectiveSelection | undefined, fallback: string): string {
+  const resource = selection?.resource;
+  if (!resource) return fallback;
+  if (resource.oneofKind === "local") return resource.local.label || fallback;
+  if (resource.oneofKind === "cloud") return resource.cloud.target.label || resource.cloud.target.target.modelId || fallback;
+  if (resource.oneofKind === "external") return resource.external.target.displayName || resource.external.target.modelName || fallback;
+  return fallback;
 }
 
 export async function listNimiTextModels(signal?: AbortSignal): Promise<NodeAiModel[]> {
   const scope = currentScope();
-  const snapshot = await scope.client.aiConfig.get({ includeRecords: true });
+  const snapshot = await scope.client.aiConfig.get({ slotId: "main" });
   scope.signal.throwIfAborted();
   signal?.throwIfAborted();
-  const models = await Promise.all(
-    (snapshot.records ?? []).map(async (record): Promise<NodeAiModel> => {
-      const details = record.configRef === snapshot.record?.configRef ? snapshot : await scope.client.aiConfig.get({ configRef: record.configRef });
-      const selection = details.effectiveSelections.find((row) => row.capabilityContract === "text.generate");
-      return {
-        providerId: "nimi",
-        providerLabel: "Nimi",
-        modelId: record.configRef,
-        label: record.name,
-        protocol: "nimi",
-        supportsAgentTools: supportsAgentTools(selection),
-        contextWindow: selection?.contextWindowTokens,
-      };
-    }),
-  );
-  scope.signal.throwIfAborted();
-  signal?.throwIfAborted();
-  return models;
+  const selection = snapshot.effectiveSelections.find((row) => row.capabilityContract === "text.generate");
+  if (selection?.state !== "ready") return [];
+  return [
+    {
+      providerId: "nimi",
+      providerLabel: "Nimi",
+      modelId: "main",
+      label: labelForSelection(selection, "Script & Storyboard"),
+      protocol: "nimi",
+      supportsAgentTools: supportsAgentTools(selection),
+      contextWindow: selectionContextWindowTokens(selection),
+    },
+  ];
 }
 
 export async function generateNimiText(input: NodeAiRequest, instanceSignal: AbortSignal) {
   const scope = currentScope();
   const signal = AbortSignal.any([scope.signal, instanceSignal, ...(input.signal ? [input.signal] : [])]);
   signal.throwIfAborted();
-  const config = await scope.client.aiConfig.get({ configRef: input.modelId });
+  const slotId = input.modelId && /^[a-z][a-z0-9_-]{0,31}$/u.test(input.modelId) ? input.modelId : "main";
+  const config = await scope.client.aiConfig.get({ slotId });
   const tools = input.tools ?? [];
   const definitions: NimiLocalAppFunctionTool[] = tools.map((tool) => ({
     type: "function",
@@ -85,7 +109,7 @@ export async function generateNimiText(input: NodeAiRequest, instanceSignal: Abo
   for (let turn = 0; turn < 40; turn++) {
     signal.throwIfAborted();
     const subscription = await scope.client.ai.text.streamTurn({
-      configuration: { configRef: input.modelId, expectedRevision: config.revision },
+      selection: { slotId, expectedRevision: config.revision },
       messages,
       tools: definitions,
     });

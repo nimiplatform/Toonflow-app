@@ -258,7 +258,9 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
   const signal = current.signal;
   let directory: string;
   let canvasId: string | undefined;
-  const outputDirectory = `assets/${crypto.randomUUID()}`;
+  const outputId = crypto.randomUUID();
+  const outputDirectory = `assets/${outputId}`;
+  const directOutput = imageAnalysis ? selected.directOutputFile : undefined;
   const inputDirectory = `${outputDirectory}/inputs`;
   let workspace: WorkspaceFiles | undefined;
   const temporaryDirectories: string[] = [];
@@ -308,7 +310,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
         const pos = other.computedPosition;
         if (pos.x < x + width && pos.x + (other.dimensions.width || 320) > x && pos.y < y + height && pos.y + (other.dimensions.height || 300) > y) y = pos.y + (other.dimensions.height || 300) + 40;
       }
-      const destination: Node = { id: crypto.randomUUID(), type, position: { x, y }, data: { label } };
+      const destination: Node = { id: directOutput && index === 0 ? outputId : crypto.randomUUID(), type, position: { x, y }, data: { label } };
       destinations.push(destination);
       resultHost.add(destination, state);
       y += height + 40;
@@ -355,6 +357,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
     });
     checkSource();
     if (!results.length) throw new Error("处理未生成结果");
+    if (directOutput && (results.length !== 1 || results[0]!.path !== `${outputDirectory}/${directOutput}`)) throw new Error("处理结果路径无效");
     previewOutputs(results);
     for (const [index, item] of results.entries()) {
       checkSource();
@@ -365,10 +368,12 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
       const format = subtitleFormat(mimeType);
       const kind = format ? "text" : mimeType.split("/")[0];
       const resultDirectory = `assets/${destination.id}`;
-      await workspace.mkdir(resultDirectory);
-      temporaryDirectories.push(resultDirectory);
       const url = `${resultDirectory}/${format ? "content.md" : name}`;
-      await workspace.rename(item.path, url);
+      if (url !== item.path) {
+        await workspace.mkdir(resultDirectory);
+        temporaryDirectories.push(resultDirectory);
+        await workspace.rename(item.path, url);
+      }
       if (format) {
         destination.data = { ...destination.data, textPath: url, subtitleFormat: format };
         continue;
@@ -384,7 +389,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
       if (destinations.some(result => !nodeTypes?.value?.[result.type!])) throw new Error("结果节点插件已变化，请重新操作");
       resultHost!.commit(destinations);
       // 结果目录随节点进入画布历史；任务的输入和中间文件仍需清理。
-      temporaryDirectories.splice(1);
+      temporaryDirectories.splice(directOutput ? 0 : 1);
     });
     ElMessage.success(`已生成 ${destinations.length} 个结果节点`);
   } catch (error) {

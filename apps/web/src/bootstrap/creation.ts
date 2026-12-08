@@ -1,7 +1,7 @@
 import { imageAnalysis } from "@/lib/nimiImageAnalysis";
 import * as nimiMedia from "@/lib/nimiMedia";
 import { createApp, watch, type App } from "vue";
-import { nimiSession, listNimiTextModels, generateNimiText } from "@/lib/nimiAi";
+import { isNimiActive, nimiRuntimeOnline, listNimiTextModels, generateNimiText } from "@/lib/nimiAi";
 import { createPinia } from "pinia";
 import { createPersistedState } from "pinia-plugin-persistedstate";
 import type { UserSession } from "@toonflow/multi-tenant-user-web/types";
@@ -20,8 +20,8 @@ export async function createCreationApp(session?: UserSession): Promise<App<Elem
   ]);
   await loadSettings();
   const app = createApp(appRoot);
-  if (nimiSession) app.provide("nimiNodeAi", { models: listNimiTextModels, generate: generateNimiText, ...nimiMedia });
-  if (nimiSession) app.provide("nimiImageAnalysis", imageAnalysis);
+  if (isNimiActive()) app.provide("nimiNodeAi", { online: nimiRuntimeOnline, openModels: (contract: string) => window.dispatchEvent(new CustomEvent("toonflow:open-models", { detail:contract })), models: listNimiTextModels, generate: generateNimiText, ...nimiMedia });
+  if (isNimiActive()) app.provide("nimiImageAnalysis", imageAnalysis);
   const pluginServer = createPluginServerHost();
   app.provide(pluginServerKey, pluginServer.createServer);
   app.onUnmount(pluginServer.dispose);

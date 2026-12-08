@@ -303,7 +303,7 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
 .workspacePage {
   position: relative;
   width: 100%;
-  height: 100dvh;
+  height: var(--toonflow-workspace-height, 100dvh);
   background-color: var(--el-bg-color);
 
   :deep(.workspaceMenu > .el-card),

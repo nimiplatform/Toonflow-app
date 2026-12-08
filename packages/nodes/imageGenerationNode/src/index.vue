@@ -97,7 +97,7 @@
             <el-button
               class="sendButton"
               :icon="running ? IconPlayerStop : IconArrowUp"
-              :disabled="costBlocked || toolDialog?.busy || cancelling || deleting || uploading || (!generating && (editor?.busy || (!pendingRecovery && (!generationPrompt || !selectedModel))))"
+              :disabled="!ai.runtimeOnline.value || costBlocked || toolDialog?.busy || cancelling || deleting || uploading || (!generating && (editor?.busy || (!pendingRecovery && (!generationPrompt || !selectedModel))))"
               :title="running ? '停止生成' : pendingRecovery ? '复查任务' : '生成图片'"
               :aria-label="running ? '停止生成' : pendingRecovery ? '复查任务' : '生成图片'"
               @click="running ? generationState.cancel().catch(error => showNodeError(error, '停止生成失败')) : startGeneration().catch((error) => showNodeError(error, '图片生成失败'))" />

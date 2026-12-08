@@ -13,7 +13,7 @@ export const imageProductionTools: MediaTool[] = [
     fields: [{ key: "ink", label: "线稿颜色", type: "select", value: "black", options: [{ value: "black", label: "白底黑线" }, { value: "white", label: "黑底白线" }] }] },
   { ...general, id: "animeMask", modelId: "animeFace", label: "制作动漫人物选区", group: "抠图", icon: IconLayersSubtract,
     fields: [{ key: "part", label: "选择部位", type: "select", value: "4", options: ["背景", "头发", "眼睛", "嘴部", "面部", "身体皮肤", "服装"].map((label, i) => ({ label, value: String(i) })) }] },
-  { sourceMimeTypes: imageTypes, id: "handPose", modelId: "handPose", label: "画出手部骨架", group: "绘画参考", icon: IconHandStop },
+  { sourceMimeTypes: imageTypes, id: "handPose", directOutputFile: "handPose.png", modelId: "handPose", label: "画出手部骨架", group: "绘画参考", icon: IconHandStop },
   { ...general, id: "heightNormal", label: "高度图转法线图", group: "制作贴图", icon: IconMountain,
     fields: [{ key: "strength", label: "凹凸强度", type: "number", min: 0.1, max: 10, step: 0.1, value: 2 },
       { key: "convention", label: "法线方向", type: "select", value: "openGl", options: [{ value: "openGl", label: "OpenGL（Y+）" }, { value: "directX", label: "DirectX（Y−）" }] }] },

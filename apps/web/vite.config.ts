@@ -44,7 +44,7 @@ export default defineConfig(({ command, mode }) => ({
   plugins: [
     ...(mode === "nimi-desktop" ? [{
       name: "toonflowDesktopEntry",
-      transformIndexHtml: { order: "pre" as const, handler: (html: string) => html.replace("/src/main.ts", "/src/mainDesktop.ts") },
+      transformIndexHtml: { order: "pre" as const, handler: (html: string) => html.replace("/src/main.ts", "/src/main.desktop.ts") },
     }] : []),
     {
       name: "externalDependencySourcemaps",
@@ -58,7 +58,13 @@ export default defineConfig(({ command, mode }) => ({
       },
     },
     i18nPlugin(),
-    vue(),
+    vue({
+      template: {
+        compilerOptions: {
+          isCustomElement: (tag) => tag.startsWith("nimi-"),
+        },
+      },
+    }),
     components({
       globsExclude: ["src/components/settings/panels/**/*Dialog.vue"],
       // ACT: 声明由开发服务生成，避免 dev 与 build 并行抢写同一源码文件。

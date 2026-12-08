@@ -32,6 +32,8 @@ export interface MediaTool {
   extraInput?: Pick<MediaTool, "accept" | "multiple" | "attachmentLabel">;
   sourceMimeTypes?: string[];
   outputs?: MediaToolOutput[];
+  /** Single file written directly into its result node, with no intermediate files. */
+  directOutputFile?: string;
   menuField?: string;
   menuPresets?: { label: string; values: Record<string, string | number> }[];
 }

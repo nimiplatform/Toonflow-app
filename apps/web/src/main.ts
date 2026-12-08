@@ -1,4 +1,4 @@
-import { nimiSession } from "@/lib/nimiAi";
+import { isRemoteNimiCarrier } from "@/lib/nimiAi";
 import { createApp, h, nextTick, ref, type App } from "vue";
 import { ElButton, ElResult } from "element-plus";
 import { isRtlLocale } from "@toonflow/i18n";
@@ -24,6 +24,13 @@ const requiresWebView2Update = actualPlatform.isDesktop && actualPlatform.isWind
   && [Map.groupBy, URL.canParse, Promise.withResolvers].some(method => typeof method !== "function");
 const requiresMobileWebViewUpdate = actualPlatform.isMobile && getMissingBrowserFeatures().length > 0;
 let isMounted = false;
+let disposed = false;
+
+export function disposeCreationApp() {
+  disposed = true;
+  if (isMounted) app?.unmount();
+  isMounted = false;
+}
 
 async function notifyDesktopReady(failed = false) {
   if (!actualPlatform.isDesktop || publicWeb.value) return;
@@ -39,11 +46,12 @@ async function notifyDesktopReady(failed = false) {
 async function initialize() {
   if (requiresWebView2Update) throw new Error("当前 Microsoft Edge WebView2 Runtime 版本过旧。请以管理员身份运行微软最新版安装器；若仍提示已安装，请修复 WebView2 或联系管理员检查更新服务。更新完成后，请完全退出 Toonflow 再重新打开。");
   if (requiresMobileWebViewUpdate) throw new Error("当前移动端浏览器内核缺少 Toonflow 所需能力。请更新 Toonflow 和系统浏览器内核；部分系统需要通过系统更新升级。更新完成后，请完全退出并重新打开 Toonflow。");
-  const remoteNimi = nimiSession?.account.kind === "app-session";
+  const remoteNimi = isRemoteNimiCarrier;
   const tenant = remoteNimi ? undefined : await initializeMultiTenant();
   app = tenant?.app ?? await createCreationApp(tenant?.session);
   app.mount("#app");
   isMounted = true;
+  if (disposed) return disposeCreationApp();
   if (!actualPlatform.isDesktop || tenant?.session.publicWeb) return;
   await nextTick();
   // ACT: 隐藏的 WebView 不依赖 requestAnimationFrame；等待首页挂载和页面资源就绪。
@@ -54,6 +62,7 @@ async function initialize() {
 }
 
 void initialize().catch(async (error) => {
+  if (disposed) return;
   console.error("页面初始化失败：", error);
   if (isMounted) app?.unmount();
   const disconnecting = ref(false);
@@ -71,7 +80,7 @@ void initialize().catch(async (error) => {
       disconnecting.value = false;
     }
   }
-  createApp({
+  app = createApp({
     render: () => h(ElResult, {
       icon: "error",
       title: requiresWebView2Update ? translate("需要更新 WebView2") : requiresMobileWebViewUpdate ? "需要更新系统浏览器内核" : translate("启动失败"),
@@ -87,7 +96,9 @@ void initialize().catch(async (error) => {
       actualPlatform.isRemoteConnection ? h(ElButton, { loading: disconnecting.value, onClick: disconnectRemote }, () => translate("断开并独立运行")) : null,
       recoveryError.value ? h("p", { role: "alert" }, recoveryError.value) : null],
     }),
-  }).mount("#app");
+  });
+  app.mount("#app");
+  isMounted = true;
   await nextTick();
   // ACT: 错误页也要结束启动动画，但不能消费尚未注册监听的安装请求。
   await notifyDesktopReady(true).catch((error) => console.error("显示启动错误页失败：", error));

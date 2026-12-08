@@ -41,9 +41,11 @@ async function preview() {
     if (!ctx) throw new Error("无法读取纹理像素");
     const pattern = ctx.createPattern(image, "repeat");
     if (!pattern) throw new Error("无法读取纹理像素");
+    ctx.save();
     ctx.translate(128 - Math.floor(image.naturalWidth / 2), 128 - Math.floor(image.naturalHeight / 2));
     ctx.fillStyle = pattern;
     ctx.fillRect(Math.floor(image.naturalWidth / 2) - 128, Math.floor(image.naturalHeight / 2) - 128, 256, 256);
+    ctx.restore();
     const pixels = ctx.getImageData(0, 0, 256, 256).data;
     const gray = Float32Array.from({ length: 256 * 256 }, (_, i) => (pixels[i * 4]! + pixels[i * 4 + 1]! + pixels[i * 4 + 2]!) / 765);
     let channels: Float32Array;

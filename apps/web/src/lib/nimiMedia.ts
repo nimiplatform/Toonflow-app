@@ -1,36 +1,43 @@
 import axios from "axios";
-import type { NimiAppScope } from "@nimiplatform/kit/core/app-session";
-import { createNimiLocalAppRuntimeScenarioJobClient, type NimiLocalAppScenarioJob, type NimiLocalAppScenarioJobSpec, type NimiLocalAppVideoContent } from "@nimiplatform/sdk/app";
+import type { NimiAppScope } from "@nimiplatform/app-shell";
+import { createNimiLocalAppRuntimeScenarioJobClient, type NimiLocalAppScenarioJob, type NimiLocalAppScenarioJobSpec } from "@nimiplatform/sdk/app";
+import type { NimiMediaInputItem } from "@nimiplatform/sdk/ai";
 import { observeNimiRuntimeScenarioJob } from "@nimiplatform/sdk/runtime";
 import { ScenarioType } from "@nimiplatform/sdk/runtime/generated";
 import type { NodeImageRequest, NodeVideoRequest, NodeAudioRequest, NodeMediaModel, NodeMediaTaskOptions } from "@toonflow/nodes-scaffold/nodeAi";
-import { currentScope } from "./nimiAi";
+import { currentScope, labelForSelection } from "./nimiAi";
 import useWorkspaceFiles from "./workspaceFiles";
 
 type Medium = "image" | "video" | "audio";
 type Input = NodeImageRequest | NodeVideoRequest | NodeAudioRequest;
 type Task = { directory: string; outputDirectory: string; medium: Medium; nodeId?: string; canvasPath?: string };
 const contracts = { image: "image.generate", video: "video.generate", audio: "audio.synthesize" } as const;
+const slots = { image: "image", video: "video", audio: "voice" } as const;
+const fallbacks = { image: "Image Generation", video: "Video Generation", audio: "Voiceover Speech" } as const;
 
 export async function listMedia(signal?: AbortSignal) {
   const scope = currentScope();
-  const snapshot = await scope.client.aiConfig.get({ includeRecords: true });
-  const groups = await Promise.all(
-    (snapshot.records ?? []).map(async (record) => {
-      const details = record.configRef === snapshot.record?.configRef ? snapshot : await scope.client.aiConfig.get({ configRef: record.configRef });
-      return (Object.keys(contracts) as Medium[]).flatMap((type) => {
-        const selected = details.effectiveSelections.find((s) => s.capabilityContract === contracts[type]);
-        if (selected?.state !== "ready") return [];
-        const model: NodeMediaModel = { type, providerId: "nimi", providerLabel: "Nimi", modelId: record.configRef, label: record.name };
-        if (type === "image" && selected.resource?.oneofKind === "local") model.imageSizes = ["1K", "2K", "4K"];
-        if (type === "video") model.mode = ["text", "singleImage", "startEndRequired", ["imageReference:1", "videoReference:1", "audioReference:1"]];
-        return [model];
-      });
+  const entries = await Promise.all(
+    (Object.keys(contracts) as Medium[]).map(async (type): Promise<NodeMediaModel | undefined> => {
+      const slotId = slots[type];
+      const details = await scope.client.aiConfig.get({ slotId });
+      const selected = details.effectiveSelections.find((s) => s.capabilityContract === contracts[type]);
+      if (selected?.state !== "ready") return undefined;
+      const model: NodeMediaModel = {
+        type,
+        providerId: "nimi",
+        providerLabel: "Nimi",
+        modelId: slotId,
+        label: labelForSelection(selected, fallbacks[type]),
+      };
+      if (type === "image" && selected.resource?.oneofKind === "local") model.imageSizes = ["1K", "2K", "4K"];
+      if (type === "video") model.mode = ["text", "singleImage", "startEndRequired", ["imageReference:1", "videoReference:1", "audioReference:1"]];
+      return model;
     }),
   );
   scope.signal.throwIfAborted();
   signal?.throwIfAborted();
-  return groups.flat();
+  return entries.filter((item): item is NodeMediaModel => item !== undefined);
 }
 
 function key(id: string) {
@@ -55,6 +62,11 @@ async function upload(scope: NimiAppScope, directory: string, ref: { path: strin
   return (await scope.client.ai.artifacts.upload({ mimeType: mime, bytes })).artifactId;
 }
 
+function resolveSlotId(medium: Medium, rawModelId?: string): string {
+  if (rawModelId && /^[a-z][a-z0-9_-]{0,31}$/u.test(rawModelId)) return rawModelId;
+  return slots[medium];
+}
+
 async function specFor(scope: NimiAppScope, medium: Medium, input: Input, signal: AbortSignal): Promise<NimiLocalAppScenarioJobSpec> {
   if (input.other && Object.keys(input.other).length) throw new Error("此模型配置包含无法传给 Nimi 的供应商参数");
   if (medium === "image") {
@@ -65,7 +77,7 @@ async function specFor(scope: NimiAppScope, medium: Medium, input: Input, signal
     for (const reference of references) {
       referenceIds.push(await upload(scope, value.directory, reference, signal));
     }
-    const config = await scope.client.aiConfig.get({ configRef: value.modelId });
+    const config = await scope.client.aiConfig.get({ slotId: resolveSlotId("image", value.modelId) });
     const selected = config.effectiveSelections.find((slot) => slot.capabilityContract === "image.generate");
     let size = value.size ?? "",
       aspectRatio = value.ratio ?? "";
@@ -79,6 +91,11 @@ async function specFor(scope: NimiAppScope, medium: Medium, input: Input, signal
       size = r >= 1 ? longEdge + "x" + align(longEdge / r) : align(longEdge * r) + "x" + longEdge;
       aspectRatio = "";
     }
+    const inputs: NimiMediaInputItem[] = referenceIds.map((artifactId) => ({
+      role: "reference",
+      mediaKind: "image",
+      ref: { artifactId },
+    }));
     return {
       type: "image-generate",
       prompt: value.prompt,
@@ -87,11 +104,7 @@ async function specFor(scope: NimiAppScope, medium: Medium, input: Input, signal
       aspectRatio,
       quality: "",
       style: "",
-      referenceImages: [],
-      referenceImageArtifactId: referenceIds.length === 1 ? referenceIds[0]! : "",
-      ...(referenceIds.length > 1 ? { referenceImageArtifactIds: referenceIds } : {}),
-      mask: "",
-      responseFormat: "",
+      ...(inputs.length > 0 ? { inputs } : {}),
     };
   }
   if (medium === "audio") {
@@ -113,10 +126,14 @@ async function specFor(scope: NimiAppScope, medium: Medium, input: Input, signal
     };
   }
   const value = input as NodeVideoRequest;
-  const content: NimiLocalAppVideoContent[] = [];
-  const append = async (role: NimiLocalAppVideoContent["role"], ref?: { path: string; mimeType: string }) => {
+  const inputs: NimiMediaInputItem[] = [];
+  const append = async (
+    role: NimiMediaInputItem["role"],
+    mediaKind: NimiMediaInputItem["mediaKind"],
+    ref?: { path: string; mimeType: string },
+  ) => {
     if (!ref) throw new Error("镜头缺少提示词所引用的素材");
-    content.push({ type: "artifact-ref", role, artifactId: await upload(scope, value.directory, ref, signal) });
+    inputs.push({ role, mediaKind, ref: { artifactId: await upload(scope, value.directory, ref, signal) } });
   };
   if (value.referenceOrder?.length) {
     for (const ref of value.referenceOrder) {
@@ -124,39 +141,39 @@ async function specFor(scope: NimiAppScope, medium: Medium, input: Input, signal
         case "text":
           break;
         case "firstFrame":
-          await append("first-frame", value.firstFrame);
+          await append("first_frame", "image", value.firstFrame);
           break;
         case "lastFrame":
-          await append("last-frame", value.lastFrame);
+          await append("last_frame", "image", value.lastFrame);
           break;
         case "image":
-          await append("reference-image", value.images?.[ref.index]);
+          await append("reference", "image", value.images?.[ref.index]);
           break;
         case "video":
-          await append("reference-video", value.videos?.[ref.index]);
+          await append("reference", "video", value.videos?.[ref.index]);
           break;
         case "audio":
-          await append("reference-audio", value.audios?.[ref.index]);
+          await append("reference", "audio", value.audios?.[ref.index]);
           break;
       }
     }
   } else {
-    if (value.firstFrame) await append("first-frame", value.firstFrame);
-    if (value.lastFrame) await append("last-frame", value.lastFrame);
-    for (const ref of value.images ?? []) await append("reference-image", ref);
-    for (const ref of value.videos ?? []) await append("reference-video", ref);
-    for (const ref of value.audios ?? []) await append("reference-audio", ref);
+    if (value.firstFrame) await append("first_frame", "image", value.firstFrame);
+    if (value.lastFrame) await append("last_frame", "image", value.lastFrame);
+    for (const ref of value.images ?? []) await append("reference", "image", ref);
+    for (const ref of value.videos ?? []) await append("reference", "video", ref);
+    for (const ref of value.audios ?? []) await append("reference", "audio", ref);
   }
   return {
     type: "video-generate",
     prompt: value.prompt,
     negativePrompt: "",
-    content,
-    mode: value.lastFrame && value.firstFrame ? "i2v-first-last" : value.firstFrame ? "i2v-first-frame" : content.length ? "i2v-reference" : "t2v",
+    inputs,
+    mode: value.lastFrame && value.firstFrame ? "i2v-first-last" : value.firstFrame ? "i2v-first-frame" : inputs.length ? "i2v-reference" : "t2v",
     options: {
       resolution: value.resolution ?? "",
       ratio: value.ratio ?? "",
-      ...(value.duration !== undefined ? { durationSec: value.duration } : {}),
+      ...(value.duration !== undefined ? { durationSeconds: value.duration } : {}),
       ...(value.generateAudio !== undefined ? { generateAudio: value.generateAudio } : {}),
     },
   };
@@ -166,6 +183,7 @@ export async function generateMedia<T extends Medium>(medium: T, input: Input, w
   const scope = currentScope();
   const signal = AbortSignal.any([wait, scope.signal]);
   const id = options.taskId ?? crypto.randomUUID();
+  const slotId = resolveSlotId(medium, input.modelId);
   const spec = await specFor(scope, medium, input, signal).catch((cause: unknown) => {
     if (signal.aborted) throw cause;
     throw Object.assign(cause instanceof Error ? cause : new Error(String(cause)), { mediaTaskRejected: true });
@@ -180,7 +198,7 @@ export async function generateMedia<T extends Medium>(medium: T, input: Input, w
   signal.throwIfAborted();
   await scope.client.storage.writeJson(key(id), task);
   signal.throwIfAborted();
-  const result = await scope.client.ai.scenarioJobs.submit(spec, { clientSubmissionId: id, configRef: input.modelId }).catch((cause: unknown) => {
+  const result = await scope.client.ai.scenarioJobs.submit(spec, { clientSubmissionId: id, selection: { slotId } }).catch((cause: unknown) => {
     const code = String((cause as { reasonCode?: string })?.reasonCode ?? "")
       .toLowerCase()
       .replaceAll("_", "-");
