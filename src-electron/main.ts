@@ -31,7 +31,6 @@ try {
 
 const {
   createNimiElectronAppChromeHost,
-  createNimiElectronAppChromeWindowOptions,
   isAllowedElectronRendererUrl,
   registerNimiElectronAppAssetProtocolScheme,
   registerNimiElectronAppBridge,
@@ -243,7 +242,6 @@ function resetAccountScopedRenderer(): void {
 
 async function createMainWindow(): Promise<void> {
   const window = new BrowserWindow({
-    ...createNimiElectronAppChromeWindowOptions(),
     width: 1180,
     height: 780,
     minWidth: 360,
