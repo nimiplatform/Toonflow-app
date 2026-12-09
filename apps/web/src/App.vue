@@ -5,7 +5,7 @@
       <generationCostDialog v-if="costPrompt" :key="costPrompt.key" :modelValue="true" v-bind="costPrompt.props"
         @update:modelValue="costPrompt.setVisible" @confirm="costPrompt.confirm" />
       <loadingPage v-model:visible="workspaceStore.projectLoadingVisible" v-model:drawn="workspaceStore.projectLoadingDrawn" :active="workspaceStore.projectLoading" />
-      <ffmpegRequired v-if="currentUser?.role !== 'user'" />
+      <ffmpegRequired v-if="!isRemoteNimiCarrier && currentUser?.role !== 'user'" />
       <desktopQuit v-if="actualPlatform.isDesktop" />
       <updateBox
         v-if="updateBoxBuild && !installFailure"
@@ -64,6 +64,7 @@ import generationCostDialog from "@/components/generationCostDialog.vue";
 import { useMediaCostReminder } from "@/lib/mediaCostReminder";
 import { useMcpControl } from "@/lib/mcpControl";
 import ffmpegRequired from "@/components/settings/ffmpegRequired.vue";
+import { isRemoteNimiCarrier } from "@/lib/nimiAi";
 import desktopQuit from "@/components/desktopQuit.vue";
 import updateBox from "@/components/updateBox/index.vue";
 import { useUpdateBox } from "@/components/updateBox/useUpdateBox";

@@ -8,7 +8,7 @@ Write a script, lay out shots, and collect visual references and voiceovers on o
 2. Select **New project** and choose an empty folder. Double-click the canvas, add a **Text** node, describe the shot and select **Generate**. You can edit the result in the node.
 3. Add an **Image** node and upload a reference. Under **More**, use the hand skeleton tool in the drawing references menu to create a transparent pose guide. Use the photo-to-normal-map tool in the materials menu to preview texture detail, adjust strength, and choose OpenGL or DirectX. Each result becomes a separate image node you can compare with the original or download.
 
-The chat panel also supports writing. Choose a model that supports tool calls if you want the assistant to change the canvas. For pose references, use a clear image with visible palms and fingers.
+On desktop, the chat panel also supports writing. Choose a model that supports tool calls if you want the assistant to change the canvas. For pose references, use a clear image with visible palms and fingers.
 
 ## Projects and privacy
 

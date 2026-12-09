@@ -1,6 +1,6 @@
 <template>
   <div class="homePanel">
-    <section class="creationPanel" aria-label="创建项目">
+    <section v-if="!isRemoteNimiCarrier" class="creationPanel" aria-label="创建项目">
       <div class="brand">
         <el-image class="brandLogo" :src="logoUrl" fit="contain" alt="Toonflow" />
         <h1>今天要做点什么？</h1>
@@ -118,7 +118,8 @@ const placeholderPhrases = [
 const promptPlaceholder = ref(translate(placeholderPhrases[0]!));
 
 onMounted(() => {
-  if (!isRemoteNimiCarrier) void loadExploreProjects();
+  if (isRemoteNimiCarrier) return;
+  void loadExploreProjects();
   window.addEventListener("dragend", clearAttachmentDrag, true);
   window.addEventListener("drop", clearAttachmentDrag, true);
   window.addEventListener("blur", clearAttachmentDrag);
