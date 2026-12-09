@@ -95,8 +95,8 @@ local_development:
     realm_url: https://realm.nimi.ai
     official_web_url: https://nimi.ai
     local:
-      origin: https://127.0.0.1:4487
-      redirect_uri: https://127.0.0.1:4487/
+      origin: https://127.0.0.1:4539
+      redirect_uri: https://127.0.0.1:4539/
       client_id: io.github.nimiplatform.toonflow-app.web.dev
 storage_policy:
   kind: app-owned-os-storage
