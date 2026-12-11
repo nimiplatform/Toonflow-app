@@ -189,7 +189,7 @@ metadata:
             showcase_id: normal-preview
       zh:
         tagline: 在一张画布上写剧本、排分镜。
-        introduction_file: NIMI_APP.zh.md
+
         highlights:
           - id: storyboard
             title: 在节点里写分镜

@@ -102,7 +102,7 @@ export async function generateNimiText(input: NodeAiRequest, instanceSignal: Abo
       throw new Error("此格式无法作为当前模型的参考素材");
     const bytes = new Uint8Array(await file.read(url));
     signal.throwIfAborted();
-    const artifact = await scope.client.ai.artifacts.upload({ mimeType, bytes });
+    const artifact = await scope.client.ai.artifacts.uploadStream({ mimeType, body: bytes, signal });
     parts.push({ type: "artifact-ref", artifactId: artifact.artifactId, mediaType: mimeType, displayName: url.split("/").pop() });
   }
   messages.push({ role: "user", text: input.prompt, ...(parts.length ? { parts: [{ type: "text", text: input.prompt }, ...parts], text: "" } : {}) });

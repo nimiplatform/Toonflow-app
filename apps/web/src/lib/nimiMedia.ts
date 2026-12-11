@@ -59,7 +59,7 @@ async function upload(scope: NimiAppScope, directory: string, ref: { path: strin
     throw new Error("参考素材格式不受支持");
   const bytes = new Uint8Array(await useWorkspaceFiles(directory).read(ref.path));
   signal.throwIfAborted();
-  return (await scope.client.ai.artifacts.upload({ mimeType: mime, bytes })).artifactId;
+  return (await scope.client.ai.artifacts.uploadStream({ mimeType: mime, body: bytes, signal })).artifactId;
 }
 
 function resolveSlotId(medium: Medium, rawModelId?: string): string {

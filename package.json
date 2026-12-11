@@ -13,7 +13,7 @@
     "email": "ltlctools@outlook.com"
   },
   "type": "module",
-  "packageManager": "pnpm@10.34.7",
+  "packageManager": "pnpm@10.34.9",
   "patchedDependencies": {
     "@vue-flow/core@1.48.2": "patches/vueFlowCore.patch",
     "@vue-flow/minimap@1.5.4": "patches/vueFlowMinimap.patch",
@@ -49,7 +49,7 @@
     "build:teams": "NODE_ENV=production bun run --filter './packages/teams/*' build",
     "package:desktop": "bun run --cwd apps/desktop package",
     "release:desktop": "bun run apps/desktop/scripts/release.ts",
-    "typecheck": "bun run --filter '@toonflow/*' typecheck",
+    "typecheck": "bun run --filter \"@toonflow/*\" typecheck",
     "build:tools": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/tools'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/tools/*' build",
     "dev:renderer": "pnpm --dir apps/web exec vite --mode nimi-desktop --host 127.0.0.1 --port 1479 --strictPort",
     "dev:web-renderer": "vite --config vite.web.config.ts --mode web",
@@ -74,25 +74,25 @@
     "postcss-pxtorem": "^6.1.0",
     "typescript": "^7.0.2",
     "@electron/packager": "20.3.0",
-    "electron": "45.4.1",
+    "electron": "45.7.0",
     "esbuild": "0.28.2",
     "vite": "8.3.8",
     "bun": "1.4.5",
     "pngjs": "^7.0.0",
     "yaml": "^2.9.1",
     "@types/node": "^24.19.2",
-    "@nimiplatform/app-tools": "^0.16.0-rc.37",
+    "@nimiplatform/app-tools": "^0.16.0-rc.43",
     "@nimiplatform/nimi-coding": "0.7.1"
   },
   "version": "2.0.2",
   "private": true,
   "engines": {
-    "node": ">=24.22.3 <25.0.0"
+    "node": ">=24.24.0 <25.0.0"
   },
   "dependencies": {
-    "@nimiplatform/app-shell": "^0.24.0-rc.32",
-    "@nimiplatform/sdk": "^0.24.0-rc.20",
-    "@nimiplatform/kit": "^0.24.0-rc.32"
+    "@nimiplatform/app-shell": "^0.25.0-rc.1",
+    "@nimiplatform/sdk": "^0.25.0-rc.1",
+    "@nimiplatform/kit": "^0.25.0-rc.2"
   },
   "main": "dist-electron/main.js"
 }

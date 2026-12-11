@@ -50,7 +50,7 @@ export function bindModelCalls(child: ChildProcess, services: NimiElectronAppBus
       }
       if (call.kind === "image") {
         if (typeof call.data !== "string" || call.data.length > 4 * Math.ceil((32 << 20) / 3)) throw new Error("图片超过输入上限");
-        const { artifactId } = await services.ai.artifacts.upload({ bytes: Buffer.from(call.data, "base64"), mimeType: call.mimeType });
+        const { artifactId } = await services.ai.artifacts.uploadStream({ body: Buffer.from(call.data, "base64"), mimeType: call.mimeType, signal });
         return artifactId;
       }
       const subscription = await services.ai.text.streamTurn(call.input).catch((cause: unknown) => {

@@ -20,7 +20,7 @@ async function run(source: Blob, slotId: string, build: (artifactId: string) => 
   if (mimeType !== "image/png" && mimeType !== "image/jpeg" && mimeType !== "image/webp") throw new Error("请选择 PNG、JPEG 或 WebP 图片");
   const bytes = new Uint8Array(await source.arrayBuffer());
   lifetime.throwIfAborted();
-  const uploaded = await scope.client.ai.artifacts.upload({ mimeType, bytes }).catch(imageFailure("上传图片", lifetime));
+  const uploaded = await scope.client.ai.artifacts.uploadStream({ mimeType, body: bytes, signal: lifetime }).catch(imageFailure("上传图片", lifetime));
   lifetime.throwIfAborted();
   const jobs = scope.client.ai.scenarioJobs;
   const { job } = await jobs
