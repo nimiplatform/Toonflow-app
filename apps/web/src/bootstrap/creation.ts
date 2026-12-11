@@ -1,7 +1,8 @@
 import { imageAnalysis } from "@/lib/nimiImageAnalysis";
 import * as nimiMedia from "@/lib/nimiMedia";
 import { createApp, watch, type App } from "vue";
-import { isNimiActive, nimiRuntimeOnline, listNimiTextModels, generateNimiText } from "@/lib/nimiAi";
+import { invalidateNodeModels } from "@toonflow/nodes-scaffold/nodeAi";
+import { nimiShell, modelSlots, nimiRuntimeOnline, listNimiTextModels, generateNimiText } from "@/lib/nimiAi";
 import { createPinia } from "pinia";
 import { createPersistedState } from "pinia-plugin-persistedstate";
 import type { UserSession } from "@toonflow/multi-tenant-user-web/types";
@@ -20,8 +21,18 @@ export async function createCreationApp(session?: UserSession): Promise<App<Elem
   ]);
   await loadSettings();
   const app = createApp(appRoot);
-  if (isNimiActive()) app.provide("nimiNodeAi", { online: nimiRuntimeOnline, openModels: (contract: string) => window.dispatchEvent(new CustomEvent("toonflow:open-models", { detail:contract })), models: listNimiTextModels, generate: generateNimiText, ...nimiMedia });
-  if (isNimiActive()) app.provide("nimiImageAnalysis", imageAnalysis);
+  const shell = nimiShell;
+  if (shell) {
+    app.provide("nimiNodeAi", { online: nimiRuntimeOnline, models: listNimiTextModels, generate: generateNimiText, ...nimiMedia });
+    app.provide("nimiImageAnalysis", imageAnalysis);
+    const refresh = (event: Event) => {
+      const { slotId } = (event as CustomEvent<{ slotId: string }>).detail;
+      if (slotId === modelSlots.text) invalidateNodeModels("language");
+      if (slotId === modelSlots.image || slotId === modelSlots.video || slotId === modelSlots.audio) invalidateNodeModels("media");
+    };
+    shell.addEventListener("nimi:slot-change", refresh);
+    app.onUnmount(() => shell.removeEventListener("nimi:slot-change", refresh));
+  }
   const pluginServer = createPluginServerHost();
   app.provide(pluginServerKey, pluginServer.createServer);
   app.onUnmount(pluginServer.dispose);

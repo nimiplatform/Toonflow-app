@@ -42,7 +42,7 @@
       </div>
     </section>
     <planReview v-if="reviewQuestion && directory" :key="reviewQuestion.callId" :question="reviewQuestion" :directory="directory" @answered="answeredReview = $event" />
-    <p v-if="selectedModelChoice?.supportsAgentTools === false" class="writingModeNotice">当前配置用于对话写作。要操作画布，请选择支持工具调用的模型配置。</p>
+    <p v-if="selectedModelChoice?.supportsAgentTools === false" class="writingModeNotice">当前模型可以写作。要让助手修改画布，请选用支持工具调用的模型。</p>
     <messageInput
       v-show="!reviewQuestion"
       ref="input"

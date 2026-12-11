@@ -89,7 +89,7 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import { registerWorkspaceControl, waitForControlValue } from "@/lib/mcpControl";
 import anonymousData from "@/lib/anonymousData";
 import { useProviderBalances } from "@/lib/providerBilling";
-import { isRemoteNimiCarrier } from "@/lib/nimiAi";
+import { isNimiActive, isRemoteNimiCarrier } from "@/lib/nimiAi";
 import canvasPanel from "./panels/canvas/canvasHost.vue";
 import type { DocumentNodeOptions } from "./panels/canvas/canvasFiles";
 import workspaceMenu from "./components/workspaceMenu.vue";
@@ -127,7 +127,7 @@ const modelInstaller = ref<InstanceType<typeof modelInstallDialog>>();
 const workspaceDialogOpen = computed(() => settingsVisible.value || !!modelInstaller.value?.visible);
 provide("openSettingsPanel", (id: string) => settingsDialog.value?.openPanel(id));
 provide("openModelInstaller", (id: string) => modelInstaller.value?.open(id));
-provide("modelLoginGuide", computed(() => !multiTenantEnabled.value && !toonflowAccountToken.value ? modelLoginGuide : undefined));
+provide("modelLoginGuide", computed(() => isNimiActive() || (!multiTenantEnabled.value && !toonflowAccountToken.value) ? modelLoginGuide : undefined));
 const canvasPanelRef = ref<InstanceType<typeof canvasPanel>>();
 watch(() => canvasPanelRef.value?.canvasListReady, ready => {
   workspaceStore.projectLoading = !ready;
@@ -304,7 +304,7 @@ function saveDocumentNode(directory: string, canvasPath: string, nodeId: string,
 .workspacePage {
   position: relative;
   width: 100%;
-  height: var(--toonflow-workspace-height, 100dvh);
+  height: 100dvh;
   background-color: var(--el-bg-color);
 
   :deep(.workspaceMenu > .el-card),

@@ -3,12 +3,11 @@ import { currentScope } from "./nimiAi";
 import type { NimiLocalAppScenarioJobSpec } from "@nimiplatform/sdk/app";
 import type { ImageAnalysis } from "@toonflow/node-shared/mediaTools";
 
-function imageFailure(stage: string, signal: AbortSignal, jobId?: string) {
+function imageFailure(stage: string, signal: AbortSignal) {
   return (cause: unknown): never => {
     signal.throwIfAborted();
-    const { message, reasonCode, traceId } = extractNimiErrorFields(cause);
-    const detail = [...new Set([message || String(cause), reasonCode, jobId && `任务 ${jobId}`, traceId && `追踪 ${traceId}`].filter(Boolean))];
-    throw new Error(`${stage}失败：${detail.join(" · ")}`, { cause });
+    const { message } = extractNimiErrorFields(cause);
+    throw new Error(`${stage}失败：${message || String(cause)}`, { cause });
   };
 }
 
@@ -62,7 +61,7 @@ async function run(source: Blob, slotId: string, build: (artifactId: string) => 
     }
     return { scope, terminal, lifetime };
   } catch (cause) {
-    return imageFailure(stage, lifetime, job.jobId)(cause);
+    return imageFailure(stage, lifetime)(cause);
   } finally {
     signal.removeEventListener("abort", cancel);
   }
@@ -90,8 +89,8 @@ export const imageAnalysis: ImageAnalysis = {
       signal,
     );
     const artifact = terminal.artifacts[0];
-    if (terminal.artifacts.length !== 1 || artifact?.mimeType !== "image/png") throw new Error("法线图任务没有交付 PNG");
-    const result = await scope.client.ai.artifacts.read(artifact.artifactId).catch(imageFailure("读取法线图文件", lifetime, terminal.jobId));
+    if (terminal.artifacts.length !== 1 || artifact?.mimeType !== "image/png") throw new Error("没有收到 PNG 格式的法线图");
+    const result = await scope.client.ai.artifacts.read(artifact.artifactId).catch(imageFailure("读取法线图文件", lifetime));
     lifetime.throwIfAborted();
     return new Blob([new Uint8Array(result.bytes)], { type: "image/png" });
   },

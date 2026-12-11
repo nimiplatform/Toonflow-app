@@ -4,7 +4,7 @@
       <slot :name="slotName" v-bind="slotProps ?? {}" />
     </template>
     <template v-if="empty && !$attrs.loading && modelLoginGuide && !$slots.empty" #empty>
-      <component :is="modelLoginGuide" @login="selectRef?.blur()" />
+      <component :is="modelLoginGuide" :modelType="modelType" @dismiss="selectRef?.blur()" />
     </template>
   </el-select>
 </template>
@@ -14,7 +14,7 @@ import { inject, ref, type Component, type ComputedRef } from "vue";
 import { ElSelect } from "element-plus";
 
 defineOptions({ inheritAttrs: false });
-defineProps<{ empty: boolean }>();
+defineProps<{ empty: boolean; modelType?: "image" | "video" | "audio" }>();
 defineSlots<InstanceType<typeof ElSelect>["$slots"]>();
 const selectRef = ref<InstanceType<typeof ElSelect>>();
 const modelLoginGuide = inject<ComputedRef<Component | undefined> | undefined>("modelLoginGuide", undefined);

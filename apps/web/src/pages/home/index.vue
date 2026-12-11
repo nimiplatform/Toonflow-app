@@ -305,7 +305,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
   display: grid;
   grid-template-columns: var(--sidebarWidth) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  height: var(--toonflow-workspace-height, 100dvh);
+  height: 100dvh;
   overflow: hidden;
   color: var(--el-text-color-primary);
   background: color-mix(in srgb, var(--el-bg-color) 96%, var(--el-text-color-primary));

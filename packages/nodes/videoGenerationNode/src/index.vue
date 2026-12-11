@@ -83,6 +83,7 @@
         <promptInput v-if="!data.retake || (sourceFile && trackClips.length)" v-model="editorModel" :text="data.retake ? combinedPromptText : data.prompt" @update:text="value => { if (!data.retake) data.prompt = value; }" :references="promptReferences" :materials="materialMentions" :selectMaterial="selectMaterialReference" :selectAsset="selectAssetReference" expandable />
         <div class="promptFooter">
           <modelSelect
+            modelType="video"
             :empty="!models.length"
             :modelValue="selectedModel ? data.model : ''"
             class="modelSelect"

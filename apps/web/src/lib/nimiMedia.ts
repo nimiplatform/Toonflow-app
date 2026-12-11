@@ -5,21 +5,20 @@ import type { NimiMediaInputItem } from "@nimiplatform/sdk/ai";
 import { observeNimiRuntimeScenarioJob } from "@nimiplatform/sdk/runtime";
 import { ScenarioType } from "@nimiplatform/sdk/runtime/generated";
 import type { NodeImageRequest, NodeVideoRequest, NodeAudioRequest, NodeMediaModel, NodeMediaTaskOptions } from "@toonflow/nodes-scaffold/nodeAi";
-import { currentScope, labelForSelection } from "./nimiAi";
+import { currentScope, labelForSelection, modelSlots } from "./nimiAi";
 import useWorkspaceFiles from "./workspaceFiles";
 
 type Medium = "image" | "video" | "audio";
 type Input = NodeImageRequest | NodeVideoRequest | NodeAudioRequest;
 type Task = { directory: string; outputDirectory: string; medium: Medium; nodeId?: string; canvasPath?: string };
 const contracts = { image: "image.generate", video: "video.generate", audio: "audio.synthesize" } as const;
-const slots = { image: "image", video: "video", audio: "voice" } as const;
 const fallbacks = { image: "Image Generation", video: "Video Generation", audio: "Voiceover Speech" } as const;
 
 export async function listMedia(signal?: AbortSignal) {
   const scope = currentScope();
   const entries = await Promise.all(
     (Object.keys(contracts) as Medium[]).map(async (type): Promise<NodeMediaModel | undefined> => {
-      const slotId = slots[type];
+      const slotId = modelSlots[type];
       const details = await scope.client.aiConfig.get({ slotId });
       const selected = details.effectiveSelections.find((s) => s.capabilityContract === contracts[type]);
       if (selected?.state !== "ready") return undefined;
@@ -62,13 +61,8 @@ async function upload(scope: NimiAppScope, directory: string, ref: { path: strin
   return (await scope.client.ai.artifacts.uploadStream({ mimeType: mime, body: bytes, signal })).artifactId;
 }
 
-function resolveSlotId(medium: Medium, rawModelId?: string): string {
-  if (rawModelId && /^[a-z][a-z0-9_-]{0,31}$/u.test(rawModelId)) return rawModelId;
-  return slots[medium];
-}
-
 async function specFor(scope: NimiAppScope, medium: Medium, input: Input, signal: AbortSignal): Promise<NimiLocalAppScenarioJobSpec> {
-  if (input.other && Object.keys(input.other).length) throw new Error("此模型配置包含无法传给 Nimi 的供应商参数");
+  if (input.other && Object.keys(input.other).length) throw new Error("当前模型不支持节点中保存的自定义参数，请清空这些参数后再试");
   if (medium === "image") {
     const value = input as NodeImageRequest;
     const references = value.images ?? [];
@@ -77,7 +71,7 @@ async function specFor(scope: NimiAppScope, medium: Medium, input: Input, signal
     for (const reference of references) {
       referenceIds.push(await upload(scope, value.directory, reference, signal));
     }
-    const config = await scope.client.aiConfig.get({ slotId: resolveSlotId("image", value.modelId) });
+    const config = await scope.client.aiConfig.get({ slotId: modelSlots.image });
     const selected = config.effectiveSelections.find((slot) => slot.capabilityContract === "image.generate");
     let size = value.size ?? "",
       aspectRatio = value.ratio ?? "";
@@ -183,7 +177,7 @@ export async function generateMedia<T extends Medium>(medium: T, input: Input, w
   const scope = currentScope();
   const signal = AbortSignal.any([wait, scope.signal]);
   const id = options.taskId ?? crypto.randomUUID();
-  const slotId = resolveSlotId(medium, input.modelId);
+  const slotId = modelSlots[medium];
   const spec = await specFor(scope, medium, input, signal).catch((cause: unknown) => {
     if (signal.aborted) throw cause;
     throw Object.assign(cause instanceof Error ? cause : new Error(String(cause)), { mediaTaskRejected: true });

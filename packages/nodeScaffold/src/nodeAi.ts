@@ -293,7 +293,6 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
   const controller = new AbortController();
   const nimi = inject<{
     online: Readonly<Ref<boolean>>;
-    openModels(contract: string): void;
     models(signal?: AbortSignal): Promise<NodeAiModel[]>;
     generate(input: NodeAiRequest, signal: AbortSignal): Promise<NodeAiResult>;
     listMedia(signal?: AbortSignal): Promise<NodeMediaModel[]>;
@@ -538,5 +537,5 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
     return { text, ...(reasoning ? { reasoning } : {}) };
   }
 
-  return { runtimeOnline: computed(() => nimi?.online.value ?? true), openModels: nimi?.openModels, getModels, getMediaModels, getMediaPrice, generateImage, generateVideo, generateAudio, resumeMedia, cancelMedia, generate };
+  return { runtimeOnline: computed(() => nimi?.online.value ?? true), getModels, getMediaModels, getMediaPrice, generateImage, generateVideo, generateAudio, resumeMedia, cancelMedia, generate };
 }

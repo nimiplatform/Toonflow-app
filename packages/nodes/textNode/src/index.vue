@@ -39,7 +39,6 @@
               </el-option>
             </el-option-group>
           </modelSelect>
-          <button v-if="ai.openModels && ai.runtimeOnline.value && !modelsLoading && !selectedModel" type="button" @click="ai.openModels('text.generate')">配置文本模型</button>
           <div class="promptActions">
             <el-button class="sendButton" :icon="IconArrowUp" :loading="generating" :disabled="!ai.runtimeOnline.value || !prompt.trim() || !selectedModel || generating || !textReady" title="生成" aria-label="生成" @click="generateText" />
           </div>

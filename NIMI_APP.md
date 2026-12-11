@@ -4,7 +4,7 @@ Write a script, lay out shots, and collect visual references and voiceovers on o
 
 ## Make your first shot
 
-1. Choose a model for the task you want to run. **AI models** opens Nimi Home on desktop. On the web, open **AI models** in the top bar. For a text shot, select **Script & storyboard** and apply your computer's current local model.
+1. Use the Nimi button at the edge of the window to choose a model. For a text shot, open **Script & storyboard**. You can also open the model picker from a node with no model selected.
 2. Select **New project** and choose an empty folder. Double-click the canvas, add a **Text** node, describe the shot and select **Generate**. You can edit the result in the node.
 3. Add an **Image** node and upload a reference. Under **More**, use the hand skeleton tool in the drawing references menu to create a transparent pose guide. Use the photo-to-normal-map tool in the materials menu to preview texture detail, adjust strength, and choose OpenGL or DirectX. Each result becomes a separate image node you can compare with the original or download.
 

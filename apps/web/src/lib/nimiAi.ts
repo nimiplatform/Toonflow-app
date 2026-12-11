@@ -11,14 +11,7 @@ import type {
 } from "@nimiplatform/sdk/app";
 import type { NodeAiRequest, NodeAiModel } from "@toonflow/nodes-scaffold/nodeAi";
 
-export const TOONFLOW_SLOT_BY_CONTRACT: Readonly<Record<string, string>> = Object.freeze({
-  "text.generate": "main",
-  "image.generate": "image",
-  "video.generate": "video",
-  "audio.synthesize": "voice",
-  "vision.hand_landmarks": "hand-pose",
-  "image.normal_map": "normal-map",
-});
+export const modelSlots = { text: "main", image: "image", video: "video", audio: "voice" } as const;
 
 export const nimiRuntimeOnline = shallowRef(true);
 export let nimiShell: NimiShellElement | undefined;
@@ -50,7 +43,7 @@ export function labelForSelection(selection: NimiAIConfigEffectiveSelection | un
 
 export async function listNimiTextModels(signal?: AbortSignal): Promise<NodeAiModel[]> {
   const scope = currentScope();
-  const snapshot = await scope.client.aiConfig.get({ slotId: "main" });
+  const snapshot = await scope.client.aiConfig.get({ slotId: modelSlots.text });
   scope.signal.throwIfAborted();
   signal?.throwIfAborted();
   const selection = snapshot.effectiveSelections.find((row) => row.capabilityContract === "text.generate");
@@ -59,7 +52,7 @@ export async function listNimiTextModels(signal?: AbortSignal): Promise<NodeAiMo
     {
       providerId: "nimi",
       providerLabel: "Nimi",
-      modelId: "main",
+      modelId: modelSlots.text,
       label: labelForSelection(selection, "Script & Storyboard"),
       protocol: "nimi",
       supportsAgentTools: supportsAgentTools(selection),
@@ -72,7 +65,7 @@ export async function generateNimiText(input: NodeAiRequest, instanceSignal: Abo
   const scope = currentScope();
   const signal = AbortSignal.any([scope.signal, instanceSignal, ...(input.signal ? [input.signal] : [])]);
   signal.throwIfAborted();
-  const slotId = input.modelId && /^[a-z][a-z0-9_-]{0,31}$/u.test(input.modelId) ? input.modelId : "main";
+  const slotId = modelSlots.text;
   const config = await scope.client.aiConfig.get({ slotId });
   const tools = input.tools ?? [];
   const definitions: NimiLocalAppFunctionTool[] = tools.map((tool) => ({

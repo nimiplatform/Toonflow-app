@@ -28,6 +28,7 @@
         <promptInput v-model="data.promptModel" v-model:text="data.prompt" :references="referenceMentions" :materials="materialMentions" :selectMaterial="selectMaterialReference" :selectAsset="selectAssetReference" placeholder="描述您想要的音频效果或输入待朗读文本" expandable />
         <div class="promptFooter">
           <modelSelect
+            modelType="audio"
             :empty="!models.length"
             :modelValue="selectedModel ? data.model : ''"
             class="modelSelect"

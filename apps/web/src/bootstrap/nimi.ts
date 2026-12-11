@@ -1,16 +1,9 @@
-import { createApp } from "vue";
 import type { NimiShellElement } from "@nimiplatform/app-shell";
 import { nimiRuntimeOnline, setNimiShell } from "../lib/nimiAi";
-import nimiConnection from "../components/nimiConnection.vue";
 
 export function mountNimi(shell: NimiShellElement, remote: boolean) {
   setNimiShell(shell, remote);
   const product = document.querySelector<HTMLElement>("#app")!;
-  const controls = document.createElement("div");
-  if (remote) document.body.classList.add("toonflowWeb");
-  product.before(controls);
-  const app = createApp(nimiConnection, { shell, remote });
-  app.mount(controls);
 
   let mountedView: string | undefined;
   let disposeProduct: (() => void) | undefined;
@@ -55,8 +48,6 @@ export function mountNimi(shell: NimiShellElement, remote: boolean) {
       shell.removeEventListener("nimi:state-change", onEvent);
       shell.removeEventListener("nimi:scope-change", onEvent);
       disposeProduct?.();
-      app.unmount();
-      controls.remove();
     });
   }
 }

@@ -1,18 +1,29 @@
 <template>
   <div class="modelLoginGuide">
-    <span>登录 Toonflow 后即可使用官方模型，无需手动配置 API Key。</span>
-    <el-button type="primary" size="small" @click.stop="openLogin">前往登录</el-button>
+    <el-button v-if="nimiShell" type="primary" size="small" @click.stop="openModel">选择模型</el-button>
+    <template v-else>
+      <span>登录 Toonflow 后即可使用官方模型，无需手动配置 API Key。</span>
+      <el-button type="primary" size="small" @click.stop="openLogin">前往登录</el-button>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { inject } from "vue";
+import { modelSlots, nimiShell } from "@/lib/nimiAi";
 
-const emit = defineEmits<{ login: [] }>();
+const props = defineProps<{ modelType?: keyof typeof modelSlots }>();
+
+const emit = defineEmits<{ dismiss: [] }>();
 const openSettingsPanel = inject<(id: string) => void>("openSettingsPanel");
 
+function openModel() {
+  emit("dismiss");
+  nimiShell?.openModelDrawer(modelSlots[props.modelType ?? "text"]);
+}
+
 function openLogin() {
-  emit("login");
+  emit("dismiss");
   openSettingsPanel?.("account");
 }
 </script>

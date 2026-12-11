@@ -57,6 +57,7 @@
         <promptInput v-else v-model="data.promptModel" v-model:text="data.prompt" :references="referenceMentions" :materials="materialMentions" :selectMaterial="selectMaterialReference" :selectAsset="selectAssetReference" expandable />
         <div class="promptFooter">
           <modelSelect
+            modelType="image"
             v-if="editor?.mode !== 'inpaint'"
             :empty="!models.length"
             :modelValue="selectedModel ? data.model : ''"
