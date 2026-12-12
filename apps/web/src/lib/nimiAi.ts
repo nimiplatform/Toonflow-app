@@ -61,6 +61,13 @@ export async function listNimiTextModels(signal?: AbortSignal): Promise<NodeAiMo
   ];
 }
 
+function nodeText(items: readonly NimiLocalAppTextOutputItem[]) {
+  return {
+    text: items.filter(item => item.type === "text").map(item => item.text).join(""),
+    reasoning: items.filter(item => item.type === "reasoning-summary").map(item => item.text).join(""),
+  };
+}
+
 export async function generateNimiText(input: NodeAiRequest, instanceSignal: AbortSignal) {
   const scope = currentScope();
   const signal = AbortSignal.any([scope.signal, instanceSignal, ...(input.signal ? [input.signal] : [])]);
@@ -99,10 +106,18 @@ export async function generateNimiText(input: NodeAiRequest, instanceSignal: Abo
     parts.push({ type: "artifact-ref", artifactId: artifact.artifactId, mediaType: mimeType, displayName: url.split("/").pop() });
   }
   messages.push({ role: "user", text: input.prompt, ...(parts.length ? { parts: [{ type: "text", text: input.prompt }, ...parts], text: "" } : {}) });
+  const selection = { slotId, expectedRevision: config.revision };
+  if (!tools.length) {
+    // 画布节点一次写入完整正文。需要工具的交互继续逐轮处理事件。
+    const { output } = await scope.client.ai.scenario.execute({ type: "text-generate", messages }, { selection, signal });
+    signal.throwIfAborted();
+    if (output.type !== "text-generate" || output.finishReason !== "stop") throw new Error("模型未返回完整的正文");
+    return nodeText(output.items);
+  }
   for (let turn = 0; turn < 40; turn++) {
     signal.throwIfAborted();
     const subscription = await scope.client.ai.text.streamTurn({
-      selection: { slotId, expectedRevision: config.revision },
+      selection,
       messages,
       tools: definitions,
     });
@@ -139,21 +154,12 @@ export async function generateNimiText(input: NodeAiRequest, instanceSignal: Abo
       await subscription.cancel();
     }
     signal.throwIfAborted();
-    if (!terminal || terminal === "content-filter" || (terminal === "length" && tools.length)) throw new Error("本轮模型输出未完整结束");
+    if (!terminal || terminal === "content-filter" || terminal === "length") throw new Error("本轮模型输出未完整结束");
     const ordered = [...outputs.entries()].sort(([a], [b]) => a - b).map(([, item]) => item);
     const calls = ordered.filter((item) => item.type === "tool-call");
     if (!calls.length) {
       if (terminal === "tool-calls") throw new Error("缺少模型请求的工具调用");
-      return {
-        text: ordered
-          .filter((item) => item.type === "text")
-          .map((item) => item.text)
-          .join(""),
-        reasoning: ordered
-          .filter((item) => item.type === "reasoning-summary")
-          .map((item) => item.text)
-          .join(""),
-      };
+      return nodeText(ordered);
     }
     if (terminal !== "tool-calls") throw new Error("工具调用尚未完成");
     const items: NimiLocalAppTextTurnItem[] = ordered.map((output) => ({ type: "output", output }));
