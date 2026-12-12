@@ -51,7 +51,7 @@
     "release:desktop": "bun run apps/desktop/scripts/release.ts",
     "typecheck": "bun run --filter \"@toonflow/*\" typecheck",
     "build:tools": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/tools'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/tools/*' build",
-    "dev:renderer": "pnpm --dir apps/web exec vite --mode nimi-desktop --host 127.0.0.1 --port 1479 --strictPort",
+    "dev:renderer": "corepack pnpm --dir apps/web exec vite --mode nimi-desktop --host 127.0.0.1 --port 1479 --strictPort",
     "dev:web-renderer": "vite --config vite.web.config.ts --mode web",
     "build:web": "bun run build:nodes && vite build --config vite.web.config.ts --mode web",
     "build:web:release": "bun run build:nodes && vite build --config vite.web.config.ts --mode web-release",
