@@ -1,5 +1,7 @@
 import type { NimiAIConfigEffectiveSelection } from "@nimiplatform/sdk/ai";
 
+export const textSlotId = "main";
+
 export function supportsAgentTools(selection: NimiAIConfigEffectiveSelection | undefined): boolean {
   if (!selection || selection.state !== "ready") return false;
   const profile =

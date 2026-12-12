@@ -1,6 +1,6 @@
 <template>
   <footer class="variationFooter">
-    <modelSelect :modelValue="selectedModel ? settings.model : ''" :empty="!models.length" class="modelSelect" filterable :loading="modelsLoading" :disabled="busy" placeholder="选择图片模型" :aria-label="`${label}模型`" noDataText="请先在设置中添加图片模型" placement="top-start" @update:modelValue="settings.model = $event" @visibleChange="(visible: boolean) => visible && refreshModels()">
+    <modelSelect :modelValue="selectedModel ? settings.model : ''" modelType="image" :models="models" class="modelSelect" filterable :loading="modelsLoading" :disabled="busy" placeholder="选择图片模型" :aria-label="`${label}模型`" noDataText="请先在设置中添加图片模型" placement="top-start" @update:modelValue="settings.model = $event" @visibleChange="(visible: boolean) => visible && refreshModels()">
       <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModel?.providerId" :modelId="selectedModel?.modelId" /></template>
       <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
         <el-option v-for="model in provider.models" :key="model.modelId" :label="model.label" :value="getNodeModelKey(model)">
@@ -44,7 +44,11 @@ const emit = defineEmits<{ generated: [] }>();
 const generating = defineModel<boolean>("generating", { default: false });
 const { id, node } = useNode();
 const { findNode, getEdges } = useVueFlow();
-const ai = useNodeAi({ onModelsChanged: () => void refreshModels() });
+let modelsRefreshPending = false;
+const ai = useNodeAi({ onModelsChanged: () => {
+  if (busy.value) modelsRefreshPending = true;
+  else void refreshModels();
+} });
 const getNodeTools = useNodeToolsContext();
 const createVariation = useImageVariationNode();
 const models = ref<NodeMediaModel[]>([]);
@@ -74,6 +78,12 @@ watch(() => props.aspectRatio, value => {
   if (value && ratioFromSource && selectedModel.value) { props.settings.ratio = nearestRatio(); ratioFromSource = false; }
 });
 watch(() => [props.source?.url, props.source?.mimeType], () => generationController?.abort(), { flush: "sync" });
+watch(busy, value => {
+  if (!value && modelsRefreshPending) {
+    modelsRefreshPending = false;
+    void refreshModels();
+  }
+});
 onMounted(refreshModels);
 onScopeDispose(() => { disposed = true; generationController?.abort(); });
 

@@ -88,7 +88,6 @@ const chromeHost = createNimiElectronAppChromeHost({
   metadata: { name: 'Toonflow', version: app.getVersion() },
   allowedRendererUrls,
   app,
-  appCommands: [{ id: 'app.nimi-account', menu: 'file', labels: { en: 'Nimi account', zh: 'Nimi 账号' } }],
   menu: {
     buildFromTemplate: (template) => Menu.buildFromTemplate(template as Electron.MenuItemConstructorOptions[]),
     setApplicationMenu: (menu) => Menu.setApplicationMenu(menu as Electron.Menu | null),

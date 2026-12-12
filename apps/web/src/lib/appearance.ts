@@ -16,6 +16,7 @@ export function registerAppearance() {
     root.classList.toggle("dark", dark);
     root.setAttribute("theme-mode", dark ? "dark" : "light");
     root.style.colorScheme = dark ? "dark" : "light";
+    root.dataset.nimiScheme = root.style.colorScheme;
     root.style.fontSize = `${(16 * fontScale) / 100}px`;
     root.style.setProperty("--ui-radius", `${radius}px`);
     root.style.setProperty("--el-color-primary", primaryColor);

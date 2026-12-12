@@ -1,6 +1,9 @@
 <template>
   <div class="modelPopover">
-    <el-popover
+    <modelLoginGuide v-if="isNimiActive()" modelType="text" :disabled="disabled"
+      :choice="modelChoices[0]?.label" :reselect="!selectedModelChoice"
+      @adopt="selectedModel = modelChoices[0].value; reasoningEffort = ''" />
+    <el-popover v-else
       v-model:visible="visible"
       trigger="click"
       placement="top-start"
@@ -25,8 +28,8 @@
           <el-select :modelValue="selectedModelChoice ? selectedModel : ''" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型" noDataText="请先在设置中添加模型" @update:modelValue="selectedModel = $event" @change="reasoningEffort = ''">
             <template #prefix><modelIcon v-if="selectedModelChoice" :model="selectedModelChoice.modelId" :size="18" /></template>
             <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModelChoice?.providerId" /></template>
-            <template v-if="!modelChoices.length && (isNimiActive() || (!multiTenantEnabled && !toonflowAccountToken && openSettingsPanel))" #empty>
-              <modelLoginGuide @dismiss="visible = false" />
+            <template v-if="!modelChoices.length && !multiTenantEnabled && !toonflowAccountToken && openSettingsPanel" #empty>
+              <modelLoginGuide modelType="text" @dismiss="visible = false" />
             </template>
             <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
               <el-option v-for="model in provider.models" :key="model.value" :label="model.label" :value="model.value">
@@ -91,7 +94,7 @@ watch(modelChoices, items => {
   if (!selectedModel.value) selectedModel.value = items[0]?.value ?? "";
 }, { immediate: true });
 watch([() => selectedModelChoice.value?.reasoningLevels, reasoningEffort], ([levels, effort]) => {
-  if (levels && effort && !levels.includes(effort as ThinkingLevel)) reasoningEffort.value = "";
+  if (effort && (isNimiActive() || (levels && !levels.includes(effort as ThinkingLevel)))) reasoningEffort.value = "";
 }, { immediate: true, flush: "post" });
 watch(() => !props.active || props.disabled, close => { if (close) visible.value = false; });
 watch(visible, value => { if (value) void refreshModelChoices().catch(() => {}); });

@@ -1,5 +1,5 @@
 import { shallowRef } from "vue";
-import { selectionContextWindowTokens, supportsAgentTools } from "../../../../src-electron/textToolSupport";
+import { selectionContextWindowTokens, supportsAgentTools, textSlotId } from "../../../../src-electron/textToolSupport";
 import type { NimiAppScope, NimiShellElement } from "@nimiplatform/app-shell";
 import type { NimiAIConfigEffectiveSelection } from "@nimiplatform/sdk/ai";
 import type {
@@ -11,7 +11,7 @@ import type {
 } from "@nimiplatform/sdk/app";
 import type { NodeAiRequest, NodeAiModel } from "@toonflow/nodes-scaffold/nodeAi";
 
-export const modelSlots = { text: "main", image: "image", video: "video", audio: "voice" } as const;
+export const modelSlots = { text: textSlotId, image: "image", video: "video", audio: "voice", handPose: "hand-pose", normalMap: "normal-map" } as const;
 
 export const nimiRuntimeOnline = shallowRef(true);
 export let nimiShell: NimiShellElement | undefined;
@@ -28,7 +28,7 @@ export function isNimiActive(): boolean {
 
 export function currentScope(): NimiAppScope {
   const scope = nimiShell?.scope;
-  if (!scope) throw new Error("请先连接 Nimi 主电脑");
+  if (!scope || scope.signal.aborted) throw new Error("请先连接 Nimi 主电脑");
   return scope;
 }
 
@@ -42,6 +42,7 @@ export function labelForSelection(selection: NimiAIConfigEffectiveSelection | un
 }
 
 export async function listNimiTextModels(signal?: AbortSignal): Promise<NodeAiModel[]> {
+  if (!nimiRuntimeOnline.value) return [];
   const scope = currentScope();
   const snapshot = await scope.client.aiConfig.get({ slotId: modelSlots.text });
   scope.signal.throwIfAborted();
@@ -73,7 +74,10 @@ export async function generateNimiText(input: NodeAiRequest, instanceSignal: Abo
   const signal = AbortSignal.any([scope.signal, instanceSignal, ...(input.signal ? [input.signal] : [])]);
   signal.throwIfAborted();
   const slotId = modelSlots.text;
+  if (input.providerId !== "nimi" || input.modelId !== slotId) throw new Error("请重新选择文本模型");
   const config = await scope.client.aiConfig.get({ slotId });
+  signal.throwIfAborted();
+  if (!config.effectiveSelections.some(item => item.capabilityContract === "text.generate" && item.state === "ready")) throw new Error("请先在 Nimi 配置可用的文本模型");
   const tools = input.tools ?? [];
   const definitions: NimiLocalAppFunctionTool[] = tools.map((tool) => ({
     type: "function",
@@ -106,7 +110,7 @@ export async function generateNimiText(input: NodeAiRequest, instanceSignal: Abo
     parts.push({ type: "artifact-ref", artifactId: artifact.artifactId, mediaType: mimeType, displayName: url.split("/").pop() });
   }
   messages.push({ role: "user", text: input.prompt, ...(parts.length ? { parts: [{ type: "text", text: input.prompt }, ...parts], text: "" } : {}) });
-  const selection = { slotId, expectedRevision: config.revision };
+  const selection = config.record ? { slotId, expectedRevision: config.revision } : { slotId };
   if (!tools.length) {
     // 画布节点一次写入完整正文。需要工具的交互继续逐轮处理事件。
     const { output } = await scope.client.ai.scenario.execute({ type: "text-generate", messages }, { selection, signal });

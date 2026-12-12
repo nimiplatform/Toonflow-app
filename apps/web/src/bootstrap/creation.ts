@@ -27,11 +27,21 @@ export async function createCreationApp(session?: UserSession): Promise<App<Elem
     app.provide("nimiImageAnalysis", imageAnalysis);
     const refresh = (event: Event) => {
       const { slotId } = (event as CustomEvent<{ slotId: string }>).detail;
+      if (slotId === modelSlots.handPose || slotId === modelSlots.normalMap) imageAnalysis.revision.value++;
       if (slotId === modelSlots.text) invalidateNodeModels("language");
       if (slotId === modelSlots.image || slotId === modelSlots.video || slotId === modelSlots.audio) invalidateNodeModels("media");
     };
     shell.addEventListener("nimi:slot-change", refresh);
-    app.onUnmount(() => shell.removeEventListener("nimi:slot-change", refresh));
+    const refreshScope = () => {
+      invalidateNodeModels("language");
+      invalidateNodeModels("media");
+      imageAnalysis.revision.value++;
+    };
+    shell.addEventListener("nimi:scope-change", refreshScope);
+    app.onUnmount(() => {
+      shell.removeEventListener("nimi:slot-change", refresh);
+      shell.removeEventListener("nimi:scope-change", refreshScope);
+    });
   }
   const pluginServer = createPluginServerHost();
   app.provide(pluginServerKey, pluginServer.createServer);

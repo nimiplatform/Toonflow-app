@@ -5,7 +5,7 @@ import type { NimiMediaInputItem } from "@nimiplatform/sdk/ai";
 import { observeNimiRuntimeScenarioJob } from "@nimiplatform/sdk/runtime";
 import { ScenarioType } from "@nimiplatform/sdk/runtime/generated";
 import type { NodeImageRequest, NodeVideoRequest, NodeAudioRequest, NodeMediaModel, NodeMediaTaskOptions } from "@toonflow/nodes-scaffold/nodeAi";
-import { currentScope, labelForSelection, modelSlots } from "./nimiAi";
+import { currentScope, labelForSelection, modelSlots, nimiRuntimeOnline } from "./nimiAi";
 import useWorkspaceFiles from "./workspaceFiles";
 
 type Medium = "image" | "video" | "audio";
@@ -15,6 +15,7 @@ const contracts = { image: "image.generate", video: "video.generate", audio: "au
 const fallbacks = { image: "Image Generation", video: "Video Generation", audio: "Voiceover Speech" } as const;
 
 export async function listMedia(signal?: AbortSignal) {
+  if (!nimiRuntimeOnline.value) return [];
   const scope = currentScope();
   const entries = await Promise.all(
     (Object.keys(contracts) as Medium[]).map(async (type): Promise<NodeMediaModel | undefined> => {
@@ -178,6 +179,7 @@ export async function generateMedia<T extends Medium>(medium: T, input: Input, w
   const signal = AbortSignal.any([wait, scope.signal]);
   const id = options.taskId ?? crypto.randomUUID();
   const slotId = modelSlots[medium];
+  if (input.providerId !== "nimi" || input.modelId !== slotId) throw Object.assign(new Error("请重新选择媒体模型"), { mediaTaskRejected: true });
   const spec = await specFor(scope, medium, input, signal).catch((cause: unknown) => {
     if (signal.aborted) throw cause;
     throw Object.assign(cause instanceof Error ? cause : new Error(String(cause)), { mediaTaskRejected: true });

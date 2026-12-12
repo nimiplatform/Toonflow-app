@@ -84,7 +84,7 @@
         <div class="promptFooter">
           <modelSelect
             modelType="video"
-            :empty="!models.length"
+            :models="models"
             :modelValue="selectedModel ? data.model : ''"
             class="modelSelect"
             filterable

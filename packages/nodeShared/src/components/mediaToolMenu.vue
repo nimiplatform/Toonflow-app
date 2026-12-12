@@ -89,7 +89,7 @@ const available = computed(() => {
   return sourceType ? props.tools.filter(tool => acceptsSource(tool, sourceType)) : props.tools;
 });
 
-watch([expanded, retry], async ([shown], _, onCleanup) => {
+watch([expanded, retry, () => imageAnalysis?.revision.value], async ([shown], _, onCleanup) => {
   if (!shown || !available.value.some(tool => tool.modelId)) return;
   const controller = new AbortController();
   onCleanup(() => controller.abort());
@@ -97,9 +97,9 @@ watch([expanded, retry], async ([shown], _, onCleanup) => {
   modelError.value = undefined;
   try {
     if (imageAnalysis) {
-      readyImageTools.value=undefined;
-      const ready=await imageAnalysis.ready(controller.signal);
-      if(!controller.signal.aborted)readyImageTools.value=ready;
+      readyImageTools.value = undefined;
+      const ready = await imageAnalysis.ready(controller.signal);
+      if (!controller.signal.aborted) readyImageTools.value = ready;
       return;
     }
     const items = await model.list(controller.signal);
@@ -141,7 +141,8 @@ const catalog = computed(() => {
     const item: CascadeMenuItem & { searchText: string } = { id: tool.id, label, icon: tool.icon, searchText };
     const states = imageAnalysis && tool.modelId
       ? [tool.id === "normalMap" || tool.id === "handPose"
-        ? {disabled: !readyImageTools.value?.[tool.id], note: readyImageTools.value?.[tool.id] ? undefined : translate("请在 Nimi 中配置模型")}
+        ? { disabled: !readyImageTools.value && !modelError.value,
+            note: readyImageTools.value?.[tool.id] ? undefined : translate(readyImageTools.value || modelError.value ? "请在 Nimi 中配置模型" : "检测中") }
         : {disabled:true,note:translate("此工具尚未接入 Nimi")}]
       : requiredModels(tool).map(modelActionState);
     const state = states.find(item => item.disabled) ?? states.find(item => item.note) ?? {};
@@ -246,7 +247,11 @@ async function select(id: string) {
   const canvasId = getCanvas()?.id;
   const sameNode = () => findNode(node.id) === node && directory === getDirectory() && canvasId === getCanvas()?.id;
   if (imageAnalysis && command.tool.modelId && !(command.tool.id === "normalMap" || command.tool.id === "handPose") ) return;
-  if (imageAnalysis && (command.tool.id === "normalMap" || command.tool.id === "handPose") && !readyImageTools.value?.[command.tool.id]) return;
+  if (imageAnalysis && (command.tool.id === "normalMap" || command.tool.id === "handPose") && !readyImageTools.value?.[command.tool.id]) {
+    close();
+    imageAnalysis.configure(command.tool.id);
+    return;
+  }
   for (const modelId of imageAnalysis ? [] : requiredModels(command.tool)) {
     if (modelError.value) { retry.value++; return; }
     const item = modelItems.value?.get(modelId);

@@ -203,10 +203,13 @@ function applyModelReasoning(models: ResolvedAiModel[]) {
   availableModels.value = models;
 }
 
+let modelRead = 0;
 export async function refreshModelChoices(fresh = false, signal?: AbortSignal) {
   const version = multiTenantVersion;
-  const models = isNimiActive() ? await listNimiTextModels(signal) : await readNodeModels<ResolvedAiModel>("language", signal, fresh);
-  if (version === multiTenantVersion) applyModelReasoning(models);
+  const managed = isNimiActive();
+  const read = managed ? ++modelRead : modelRead;
+  const models = managed ? await listNimiTextModels(signal) : await readNodeModels<ResolvedAiModel>("language", signal, fresh);
+  if (read === modelRead && version === multiTenantVersion) applyModelReasoning(models);
 }
 
 subscribeNodeModels(type => {

@@ -303,23 +303,50 @@ export function useNodeAi(options: { onModelsChanged?: () => unknown } = {}) {
   onScopeDispose(() => controller.abort());
   const requestSignal = (signal?: AbortSignal) => signal ? AbortSignal.any([controller.signal, signal]) : controller.signal;
   const loadedTypes = new Set<"language" | "media">();
+  const reads = { language: { revision: 0, pending: 0 }, media: { revision: 0, pending: 0 } };
   const unsubscribe = subscribeNodeModels(type => {
-    if (!loadedTypes.has(type) || controller.signal.aborted || !options.onModelsChanged) return;
+    if (!loadedTypes.has(type) || controller.signal.aborted) return;
+    if (nimi) {
+      reads[type].revision++;
+      if (reads[type].pending) return;
+    }
+    if (!options.onModelsChanged) return;
     void Promise.resolve().then(() => {
       if (!controller.signal.aborted) return options.onModelsChanged?.();
     }).catch(() => {});
   });
   onScopeDispose(unsubscribe);
 
+  // 节点读取期间收到切换通知时，合并这些通知，读到最后一次切换后的目录再交给节点。
+  async function readNimiModels<T>(type: "language" | "media", read: (signal: AbortSignal) => Promise<T[]>, signal: AbortSignal) {
+    const state = reads[type];
+    state.pending++;
+    try {
+      for (;;) {
+        signal.throwIfAborted();
+        const revision = state.revision;
+        try {
+          const models = await read(signal);
+          signal.throwIfAborted();
+          if (state.revision === revision) return models;
+        } catch (error) {
+          if (state.revision === revision || signal.aborted) throw error;
+        }
+      }
+    } finally {
+      state.pending--;
+    }
+  }
+
   async function getModels(signal?: AbortSignal, fresh = false) {
     loadedTypes.add("language");
-    if (nimi) return nimi.models(requestSignal(signal));
+    if (nimi) return readNimiModels("language", nimi.models, requestSignal(signal));
     return readNodeModels<NodeAiModel>("language", requestSignal(signal), fresh);
   }
 
   async function getMediaModels(signal?: AbortSignal, fresh = false) {
     loadedTypes.add("media");
-    if (nimi) return nimi.listMedia(requestSignal(signal));
+    if (nimi) return readNimiModels("media", nimi.listMedia, requestSignal(signal));
     return readNodeModels<NodeMediaModel>("media", requestSignal(signal), fresh);
   }
 

@@ -29,7 +29,7 @@
         <div class="promptFooter">
           <modelSelect
             modelType="audio"
-            :empty="!models.length"
+            :models="models"
             :modelValue="selectedModel ? data.model : ''"
             class="modelSelect"
             filterable

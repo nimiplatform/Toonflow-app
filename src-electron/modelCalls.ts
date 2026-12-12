@@ -1,10 +1,10 @@
-import { selectionContextWindowTokens, supportsAgentTools } from "./textToolSupport.js";
+import { selectionContextWindowTokens, supportsAgentTools, textSlotId } from "./textToolSupport.js";
 import type { ChildProcess } from "node:child_process";
 import type { NimiElectronAppBusinessServices } from "@nimiplatform/kit/shell/electron/main";
 import type { NimiLocalAppTextTurnInput } from "@nimiplatform/sdk/app";
 
 type Call =
-  | { kind: "config"; id: string; slotId?: string }
+  | { kind: "config"; id: string; modelId: string }
   | { kind: "image"; id: string; mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp"; data: string }
   | { kind: "turn"; id: string; input: NimiLocalAppTextTurnInput }
   | { kind: "cancel"; id: string };
@@ -28,8 +28,8 @@ export function bindModelCalls(child: ChildProcess, services: NimiElectronAppBus
     void (async () => {
       signal.throwIfAborted();
       if (call.kind === "config") {
-        const slotId = call.slotId || "main";
-        const snap = await services.aiConfig.get({ slotId });
+        if (call.modelId !== textSlotId) throw new Error("请重新选择文本模型");
+        const snap = await services.aiConfig.get({ slotId: textSlotId });
         const selection = snap.effectiveSelections.find((row) => row.capabilityContract === "text.generate");
         if (selection?.state !== "ready") throw new Error("请先在 Nimi 配置可用的文本模型");
         const modelName =
@@ -42,8 +42,8 @@ export function bindModelCalls(child: ChildProcess, services: NimiElectronAppBus
                 : "Nimi Model";
         return {
           name: modelName,
-          id: snap.record?.slotId || slotId,
-          revision: snap.revision,
+          id: textSlotId,
+          ...(snap.record ? { revision: snap.revision } : {}),
           supportsAgentTools: supportsAgentTools(selection),
           contextWindow: selectionContextWindowTokens(selection),
         };
@@ -53,6 +53,7 @@ export function bindModelCalls(child: ChildProcess, services: NimiElectronAppBus
         const { artifactId } = await services.ai.artifacts.uploadStream({ body: Buffer.from(call.data, "base64"), mimeType: call.mimeType, signal });
         return artifactId;
       }
+      if (call.input.selection?.slotId !== textSlotId) throw new Error("请重新选择文本模型");
       const subscription = await services.ai.text.streamTurn(call.input).catch((cause: unknown) => {
         const reason = cause instanceof Error ? cause.message : String(cause);
         throw new Error(reason + " · 工具 " + (call.input.tools?.length ?? 0) + "/64 · 消息 " + call.input.messages.length);

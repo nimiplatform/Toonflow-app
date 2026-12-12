@@ -1,6 +1,6 @@
 import type { BrowserFfmpegFactory, NodeMediaValue, WorkspaceFiles } from "@toonflow/nodes-scaffold/runtime";
 import type { LocalModelClient } from "@toonflow/nodes-scaffold/nodeModel";
-import { computed, inject, type Component } from "vue";
+import { computed, inject, type Component, type Ref } from "vue";
 import type { Node } from "@vue-flow/core";
 
 export interface ToolField {
@@ -47,6 +47,8 @@ export interface MediaToolSelection {
 export type MediaToolAttachment = File | { nodeId: string; path: string; name: string; mimeType: string };
 
 export interface ImageAnalysis {
+  revision: Ref<number>;
+  configure(tool: "handPose" | "normalMap"): void;
   ready(signal: AbortSignal): Promise<{ handPose: boolean; normalMap: boolean }>;
   normalMap(source: Blob, convention: "openGl" | "directX", strength: number, signal: AbortSignal): Promise<Blob>;
   handPose(source: Blob, signal: AbortSignal): Promise<{ width:number; height:number; hands: readonly { joints: readonly { x:number; y:number }[] }[] }>;

@@ -19,7 +19,7 @@ import type {
 } from "@nimiplatform/sdk/app";
 import type { ThinkingLevel } from "@/lib/modelReasoning";
 
-type TextConfig = { name: string; id: string; revision: string; supportsAgentTools: boolean; contextWindow?: number };
+type TextConfig = { name: string; id: string; revision?: string; supportsAgentTools: boolean; contextWindow?: number };
 type Pending = { accept: (value: unknown) => void; fail: (cause: unknown) => void; event?: (value: NimiLocalAppTextTurnEvent) => void };
 const pending = new Map<string, Pending>();
 let listening = false;
@@ -66,8 +66,7 @@ function callHost<T>(request: object, signal?: AbortSignal, event?: Pending["eve
 
 export function getNimiConfig(providerId: string, modelId: string, thinking?: ThinkingLevel) {
   if (providerId !== "nimi" || (thinking && thinking !== "off")) throw new Error("请在 Toonflow 中选择 Nimi 模型配置");
-  const slotId = modelId && /^[a-z][a-z0-9_-]{0,31}$/u.test(modelId) ? modelId : "main";
-  return callHost<TextConfig>({ kind: "config", slotId });
+  return callHost<TextConfig>({ kind: "config", modelId });
 }
 
 async function replay(context: Context, signal?: AbortSignal) {
@@ -168,7 +167,7 @@ export async function createNimiAgentModel(providerId: string, modelId: string, 
       output.push({ type: "start", partial: message });
       let done = false;
       await callHost(
-        { kind: "turn", input: { selection: { slotId: model.id || "main", expectedRevision: config.revision }, messages, tools } },
+        { kind: "turn", input: { selection: { slotId: config.id, ...(config.revision !== undefined ? { expectedRevision: config.revision } : {}) }, messages, tools } },
         options?.signal,
         (event) => {
           if (event.type === "failed")
@@ -240,7 +239,7 @@ export async function createNimiAgentModel(providerId: string, modelId: string, 
       apiKey: {
         name: "Nimi",
         resolve: async ({ signal }) => {
-          await callHost({ kind: "config", slotId: model.id || "main" }, signal);
+          await callHost({ kind: "config", modelId: config.id }, signal);
           return { auth: {}, source: "Nimi app session" };
         },
       },

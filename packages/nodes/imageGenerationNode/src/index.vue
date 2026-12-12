@@ -59,7 +59,7 @@
           <modelSelect
             modelType="image"
             v-if="editor?.mode !== 'inpaint'"
-            :empty="!models.length"
+            :models="models"
             :modelValue="selectedModel ? data.model : ''"
             class="modelSelect"
             filterable

@@ -1,5 +1,6 @@
 import { extractNimiErrorFields } from "@nimiplatform/sdk";
-import { currentScope } from "./nimiAi";
+import { shallowRef } from "vue";
+import { currentScope, modelSlots, nimiShell } from "./nimiAi";
 import type { NimiLocalAppScenarioJobSpec } from "@nimiplatform/sdk/app";
 import type { ImageAnalysis } from "@toonflow/node-shared/mediaTools";
 
@@ -68,11 +69,15 @@ async function run(source: Blob, slotId: string, build: (artifactId: string) => 
 }
 
 export const imageAnalysis: ImageAnalysis = {
+  revision: shallowRef(0),
+  configure(tool) {
+    nimiShell?.openCenter({ section: "models", slotId: modelSlots[tool] });
+  },
   async ready(signal) {
     const scope = currentScope();
     const [handConfig, normalConfig] = await Promise.all([
-      scope.client.aiConfig.get({ slotId: "hand-pose" }),
-      scope.client.aiConfig.get({ slotId: "normal-map" }),
+      scope.client.aiConfig.get({ slotId: modelSlots.handPose }),
+      scope.client.aiConfig.get({ slotId: modelSlots.normalMap }),
     ]);
     signal.throwIfAborted();
     scope.signal.throwIfAborted();
@@ -84,7 +89,7 @@ export const imageAnalysis: ImageAnalysis = {
   async normalMap(source, convention, strength, signal) {
     const { scope, terminal, lifetime } = await run(
       source,
-      "normal-map",
+      modelSlots.normalMap,
       (imageArtifactId) => ({ type: "image-normal-map", imageArtifactId, convention: convention === "directX" ? "directx" : "opengl", strength }),
       signal,
     );
@@ -95,7 +100,7 @@ export const imageAnalysis: ImageAnalysis = {
     return new Blob([new Uint8Array(result.bytes)], { type: "image/png" });
   },
   async handPose(source, signal) {
-    const { terminal } = await run(source, "hand-pose", (imageArtifactId) => ({ type: "vision-hand-landmarks", imageArtifactId }), signal);
+    const { terminal } = await run(source, modelSlots.handPose, (imageArtifactId) => ({ type: "vision-hand-landmarks", imageArtifactId }), signal);
     if (!terminal.handLandmarks?.hands.length) throw new Error("未识别到清晰的手部，请选用手掌更大、遮挡较少的图片");
     return terminal.handLandmarks;
   },
