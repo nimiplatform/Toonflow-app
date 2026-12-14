@@ -2,3 +2,5 @@ LICENSE -text
 NIMI_APP.md text eol=lf
 NIMI_APP.*.md text eol=lf
 RELEASE_NOTES.md text eol=lf
+packages/mcp/src/stdio.ts text eol=lf
+AGENTS.md text eol=lf
