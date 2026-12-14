@@ -138,7 +138,9 @@ try {
   }
   await copyFile(path.join(appRoot,'build','workspaceRevision.txt'),path.join(workspace,'workspaceRevision.txt'));
   const bunExecutable = process.platform === 'win32' ? 'bun.exe' : 'bun';
-  await copyFile(path.join(path.dirname(requireFromApp.resolve('bun/package.json')), 'bin', bunExecutable), path.join(workspace, bunExecutable));
+  const bunManifest = requireFromApp.resolve('bun/package.json');
+  const bunSource = path.resolve(path.dirname(bunManifest), requireFromApp(bunManifest).bin.bun);
+  await copyFile(bunSource, path.join(workspace, bunExecutable));
   const packagePaths = await packager({
     dir: productionSourceRoot,
     icon: MACOS_BUILD ? icons.icns : icons.ico,

@@ -1,4 +1,4 @@
-# Toonflow 2.0.4 for Nimi
+# Toonflow 2.0.5 for Nimi
 
 - Open the appropriate Nimi Center model setting from a canvas node or tool menu.
 - Use a consistent model configuration throughout a task.
