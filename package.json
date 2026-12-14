@@ -41,7 +41,7 @@
     "start:server": "bun run --cwd apps/server start",
     "build:server": "bun apps/server/scripts/buildStandalone.ts",
     "build": "bun run build:tools && bun run build:ext && bun run --filter '@toonflow/web' --filter '@toonflow/server' build",
-    "build:nodes": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/nodes'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/nodes/*' build",
+    "build:nodes": "node --input-type=module -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/nodes'), { recursive: true, force: true });\" && pnpm --filter \"./packages/nodes/*\" --workspace-concurrency=1 run build",
     "create:ext": "bun packages/extScaffold/create.ts",
     "build:ext": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/ext'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/ext/*' build",
     "build:desktop": "bun run --cwd apps/desktop build",
@@ -53,8 +53,8 @@
     "build:tools": "bun -e \"import { rmSync } from '@toonflow/file'; import { resolve } from 'node:path'; rmSync(resolve('build/tools'), { recursive: true, force: true });\" && NODE_ENV=production bun run --filter './packages/tools/*' build",
     "dev:renderer": "corepack pnpm --dir apps/web exec vite --mode nimi-desktop --host 127.0.0.1 --port 1479 --strictPort",
     "dev:web-renderer": "vite --config vite.web.config.ts --mode web",
-    "build:web": "bun run build:nodes && vite build --config vite.web.config.ts --mode web",
-    "build:web:release": "bun run build:nodes && vite build --config vite.web.config.ts --mode web-release",
+    "build:web": "pnpm run build:nodes && vite build --config vite.web.config.ts --mode web",
+    "build:web:release": "pnpm run build:nodes && vite build --config vite.web.config.ts --mode web-release",
     "build:renderer": "pnpm --dir apps/web exec vite build --mode nimi-desktop --outDir ../../build/nimiRenderer",
     "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
     "build:electron:production": "pnpm run build:nimi-workspace && pnpm run build:renderer && pnpm run build:electron && node scripts/package-electron-production.mjs",
@@ -64,7 +64,7 @@
     "dev:electron": "nimi-app dev --shell electron",
     "sync": "nimi-app sync",
     "pack": "nimi-app pack",
-    "build:nimi-workspace": "bun run build:tools && bun run build:nodes && bun run build:ext && bun run --cwd apps/server build && node scripts/workspaceRevision.mjs"
+    "build:nimi-workspace": "bun run build:tools && pnpm run build:nodes && bun run build:ext && bun run --cwd apps/server build && node scripts/workspaceRevision.mjs"
   },
   "devDependencies": {
     "@toonflow/file": "workspace:*",
@@ -84,7 +84,7 @@
     "@nimiplatform/app-tools": "^0.17.0",
     "@nimiplatform/nimi-coding": "0.7.1"
   },
-  "version": "2.0.5",
+  "version": "2.0.6",
   "private": true,
   "engines": {
     "node": ">=24.24.0 <25.0.0"
