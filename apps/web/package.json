@@ -9,7 +9,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "vue-tsc"
+    "typecheck": "node --max-old-space-size=4096 ./node_modules/vue-tsc/bin/vue-tsc.js"
   },
   "dependencies": {
     "@nimiplatform/app-shell": "^0.26.0",
