@@ -1,6 +1,7 @@
 import { computed, watch, type Ref } from "vue";
 import formCreate, { type Rule } from "@form-create/element-ui";
 import { findNodeModel, type NodeMediaModel } from "@toonflow/nodes-scaffold/runtime";
+import { aspectRatioPattern } from "@toonflow/providers";
 
 export function useModelForm(data: Ref<{ model: string; other: Record<string, unknown> }>, model: Ref<NodeMediaModel | undefined>) {
   let previousModel = data.value.model;
@@ -29,8 +30,15 @@ export function getModelFormValues(model: NodeMediaModel, values: Record<string,
 
 export function useImageModelForm(data: Ref<{ model: string; other: Record<string, unknown>; size: string; ratio: string }>, model: Ref<NodeMediaModel | undefined>) {
   useModelForm(data, model);
+  const preservedRatio = aspectRatioPattern.test(data.value.ratio) && data.value.ratio !== "16:9" ? data.value.ratio : "";
   const sizeOptions = computed(() => model.value?.imageSizes?.length ? model.value.imageSizes : ["2K"]);
-  const ratioOptions = computed(() => model.value?.imageRatios?.length ? model.value.imageRatios : ["16:9"]);
+  const ratioOptions = computed(() => {
+    if (model.value?.imageRatios?.length) return model.value.imageRatios;
+    const extras = [preservedRatio, data.value.ratio].filter(
+      (value, index, list) => value && value !== "16:9" && aspectRatioPattern.test(value) && list.indexOf(value) === index,
+    );
+    return extras.length ? ["16:9", ...extras] : ["16:9"];
+  });
   watch(model, choice => {
     if (!choice) return;
     // ACT: 现有分辨率使用 K 单位；出现其他单位时再统一换算，未知名称排在数值选项之后。

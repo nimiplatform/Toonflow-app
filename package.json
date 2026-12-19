@@ -58,7 +58,7 @@
     "build:renderer": "pnpm --dir apps/web exec vite build --mode nimi-desktop --outDir ../../build/nimiRenderer",
     "build:electron": "tsc -p tsconfig.electron.json && node scripts/bundle-electron-preload.mjs",
     "build:electron:production": "pnpm run build:nimi-workspace && pnpm run build:renderer && pnpm run build:electron && node scripts/package-electron-production.mjs",
-    "test:app": "pnpm --filter @toonflow/web run typecheck && pnpm --filter @toonflow/server run typecheck",
+    "test:app": "pnpm --filter @toonflow/web run typecheck && pnpm --filter @toonflow/server run typecheck && pnpm exec bun test apps/web/tests/nimiMediaPanorama.test.ts",
     "postinstall": "install-electron --no",
     "dev:shell": "nimi-app dev",
     "dev:electron": "nimi-app dev --shell electron",

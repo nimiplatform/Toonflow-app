@@ -1,7 +1,7 @@
 import axios from "axios";
 import type { NimiAppScope } from "@nimiplatform/app-shell";
 import { createNimiLocalAppRuntimeScenarioJobClient, type NimiLocalAppScenarioJob, type NimiLocalAppScenarioJobSpec } from "@nimiplatform/sdk/app";
-import type { NimiMediaInputItem } from "@nimiplatform/sdk/ai";
+import type { NimiAIConfigEffectiveSelection, NimiMediaInputItem } from "@nimiplatform/sdk/ai";
 import { observeNimiRuntimeScenarioJob } from "@nimiplatform/sdk/runtime";
 import { ScenarioType } from "@nimiplatform/sdk/runtime/generated";
 import type { NodeImageRequest, NodeVideoRequest, NodeAudioRequest, NodeMediaModel, NodeMediaTaskOptions } from "@toonflow/nodes-scaffold/nodeAi";
@@ -13,6 +13,95 @@ type Input = NodeImageRequest | NodeVideoRequest | NodeAudioRequest;
 type Task = { directory: string; outputDirectory: string; medium: Medium; nodeId?: string; canvasPath?: string };
 const contracts = { image: "image.generate", video: "video.generate", audio: "audio.synthesize" } as const;
 const fallbacks = { image: "Image Generation", video: "Video Generation", audio: "Voiceover Speech" } as const;
+const localImageSizes = ["1K", "2K", "4K"] as const;
+const localImageRatios = ["16:9", "9:16", "1:1", "4:3", "3:4", "2:1", "4:1"] as const;
+
+function imageCapabilityProfile(selection: NimiAIConfigEffectiveSelection | undefined) {
+  const profile =
+    selection?.capabilityProfile ??
+    (selection?.resource?.oneofKind === "local"
+      ? selection.resource.local.capabilityProfile
+      : selection?.resource?.oneofKind === "cloud"
+        ? selection.resource.cloud.target.capabilityProfile
+        : selection?.resource?.oneofKind === "external"
+          ? selection.resource.external.target.capabilityProfile
+          : undefined);
+  return profile?.detail?.oneofKind === "image" ? profile.detail.image : undefined;
+}
+
+export function imageModelOptionsForSelection(selection: NimiAIConfigEffectiveSelection | undefined): Pick<NodeMediaModel, "imageSizes" | "imageRatios"> {
+  if (selection?.resource?.oneofKind === "local") {
+    return { imageSizes: [...localImageSizes], imageRatios: [...localImageRatios] };
+  }
+  const profile = imageCapabilityProfile(selection);
+  return {
+    ...(profile?.supportedSizes.length ? { imageSizes: [...profile.supportedSizes] } : {}),
+    ...(profile?.supportedAspectRatios.length ? { imageRatios: [...profile.supportedAspectRatios] } : {}),
+  };
+}
+
+function alignLocalImageDimension(value: number) {
+  return Math.max(64, Math.min(4096, Math.round(value / 64) * 64));
+}
+
+export function buildImageGenerateSpec(
+  selection: NimiAIConfigEffectiveSelection | undefined,
+  value: Pick<NodeImageRequest, "prompt" | "size" | "ratio"> & { negativePrompt?: string },
+  referenceIds: readonly string[] = [],
+): Extract<NimiLocalAppScenarioJobSpec, { type: "image-generate" }> {
+  const profile = imageCapabilityProfile(selection);
+  let size = value.size ?? "",
+    aspectRatio = value.ratio ?? "";
+  if (selection?.resource?.oneofKind === "local") {
+    if (size || aspectRatio) {
+      let longEdge: number;
+      let parsedSize: [number, number] | undefined;
+      if (!size) {
+        longEdge = 1024;
+      } else {
+        const tier = /^(1|2|4)K$/.exec(size);
+        const dims = /^(\d+)x(\d+)$/.exec(size);
+        if (tier) {
+          longEdge = Number(tier[1]) * 1024;
+        } else if (dims && Number(dims[1]) > 0 && Number(dims[2]) > 0) {
+          parsedSize = [Number(dims[1]), Number(dims[2])];
+          longEdge = Math.max(parsedSize[0], parsedSize[1]);
+        } else {
+          throw new Error("请选择有效的图片长宽比和分辨率");
+        }
+      }
+      if (aspectRatio) {
+        const ratio = /^(\d+):(\d+)$/.exec(aspectRatio);
+        if (!ratio || !Number(ratio[1]) || !Number(ratio[2])) throw new Error("请选择有效的图片长宽比和分辨率");
+        const r = Number(ratio[1]) / Number(ratio[2]);
+        const clampedLong = alignLocalImageDimension(longEdge);
+        size = r >= 1 ? `${clampedLong}x${alignLocalImageDimension(clampedLong / r)}` : `${alignLocalImageDimension(clampedLong * r)}x${clampedLong}`;
+      } else if (parsedSize) {
+        size = `${alignLocalImageDimension(parsedSize[0])}x${alignLocalImageDimension(parsedSize[1])}`;
+      } else {
+        const clampedLong = alignLocalImageDimension(longEdge);
+        size = `${clampedLong}x${clampedLong}`;
+      }
+    }
+    aspectRatio = "";
+  }
+  const negativePrompt = profile?.supportsNegativePrompt === false ? "" : (value.negativePrompt ?? "");
+  const inputs: NimiMediaInputItem[] = referenceIds.map((artifactId) => ({
+    role: "reference",
+    mediaKind: "image",
+    ref: { artifactId },
+  }));
+  return {
+    type: "image-generate",
+    prompt: value.prompt,
+    negativePrompt,
+    size,
+    aspectRatio,
+    quality: "",
+    style: "",
+    ...(inputs.length > 0 ? { inputs } : {}),
+  };
+}
 
 export async function listMedia(signal?: AbortSignal) {
   if (!nimiRuntimeOnline.value) return [];
@@ -30,7 +119,7 @@ export async function listMedia(signal?: AbortSignal) {
         modelId: slotId,
         label: labelForSelection(selected, fallbacks[type]),
       };
-      if (type === "image" && selected.resource?.oneofKind === "local") model.imageSizes = ["1K", "2K", "4K"];
+      if (type === "image") Object.assign(model, imageModelOptionsForSelection(selected));
       if (type === "video") model.mode = ["text", "singleImage", "startEndRequired", ["imageReference:1", "videoReference:1", "audioReference:1"]];
       return model;
     }),
@@ -74,33 +163,7 @@ async function specFor(scope: NimiAppScope, medium: Medium, input: Input, signal
     }
     const config = await scope.client.aiConfig.get({ slotId: modelSlots.image });
     const selected = config.effectiveSelections.find((slot) => slot.capabilityContract === "image.generate");
-    let size = value.size ?? "",
-      aspectRatio = value.ratio ?? "";
-    if (selected?.resource?.oneofKind === "local" && size && aspectRatio) {
-      const tier = /^(1|2|4)K$/.exec(size);
-      const ratio = /^(\d+):(\d+)$/.exec(aspectRatio);
-      if (!tier || !ratio || !Number(ratio[1]) || !Number(ratio[2])) throw new Error("请选择有效的图片长宽比和分辨率");
-      const longEdge = Number(tier[1]) * 1024;
-      const r = Number(ratio[1]) / Number(ratio[2]);
-      const align = (n: number) => Math.round(n / 8) * 8;
-      size = r >= 1 ? longEdge + "x" + align(longEdge / r) : align(longEdge * r) + "x" + longEdge;
-      aspectRatio = "";
-    }
-    const inputs: NimiMediaInputItem[] = referenceIds.map((artifactId) => ({
-      role: "reference",
-      mediaKind: "image",
-      ref: { artifactId },
-    }));
-    return {
-      type: "image-generate",
-      prompt: value.prompt,
-      negativePrompt: "",
-      size,
-      aspectRatio,
-      quality: "",
-      style: "",
-      ...(inputs.length > 0 ? { inputs } : {}),
-    };
+    return buildImageGenerateSpec(selected, value, referenceIds);
   }
   if (medium === "audio") {
     const value = input as NodeAudioRequest;
