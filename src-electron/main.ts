@@ -5,7 +5,7 @@ import type {
   NimiElectronLocalAppTunnelProxy,
   RegisteredNimiElectronAppBridge,
 } from '@nimiplatform/kit/shell/electron/main';
-import { openWorkspace } from './workspace.js';
+import { closeActiveWorkspaces, closeWorkspacesForSignal, openWorkspace } from './workspace.js';
 import {
   TOONFLOW_TUNNEL_ROUTES,
   createTunnelWorkspaceForwarder,
@@ -61,8 +61,25 @@ let lifetime = new AbortController();
 let workspace: ReturnType<typeof openWorkspace> | undefined;
 let tunnelForwarder: TunnelWorkspaceForwarder | undefined;
 let tunnelProxy: NimiElectronLocalAppTunnelProxy | undefined;
+const pendingDetaches = new Set<Promise<void>>();
 
-async function detach(): Promise<void> {
+function ensureWorkspace(
+  services: NimiElectronAppBusinessServices,
+  signal: AbortSignal,
+): ReturnType<typeof openWorkspace> {
+  if (!workspace) {
+    const opening = openWorkspace(services, app.getPath('userData'), IS_PRODUCTION_BUNDLE, signal, () => {
+      if (workspace === opening) workspace = undefined;
+    });
+    opening.catch(() => {
+      if (workspace === opening) workspace = undefined;
+    });
+    workspace = opening;
+  }
+  return workspace;
+}
+
+function detach(): Promise<void> {
   sessionGeneration += 1;
   const closingProxy = tunnelProxy;
   tunnelProxy = undefined;
@@ -74,10 +91,17 @@ async function detach(): Promise<void> {
   attached = undefined;
   lifetime = new AbortController();
 
-  await closingProxy?.close().catch(() => undefined);
-  await closingForwarder?.close().catch(() => undefined);
-  closingLifetime.abort();
-  await closingWorkspace?.then((handle) => handle.close(), () => undefined).catch(() => undefined);
+  const cleanup = (async () => {
+    await closingProxy?.close().catch(() => undefined);
+    await closingForwarder?.close().catch(() => undefined);
+    closingLifetime.abort();
+    await closingWorkspace?.then((handle) => handle.close(), () => undefined).catch(() => undefined);
+    await closeWorkspacesForSignal(closingLifetime.signal);
+  })().finally(() => {
+    pendingDetaches.delete(cleanup);
+  });
+  pendingDetaches.add(cleanup);
+  return cleanup;
 }
 
 app.setName('Toonflow');
@@ -139,8 +163,7 @@ void app.whenReady().then(async () => {
       routes: TOONFLOW_TUNNEL_ROUTES,
       dispatch: async (req) => {
         signal.throwIfAborted();
-        workspace ??= openWorkspace(services, app.getPath('userData'), IS_PRODUCTION_BUNDLE, signal);
-        return (await workspace).request(req);
+        return (await ensureWorkspace(services, signal)).request(req);
       },
     });
     if (quitting || generation !== sessionGeneration || signal.aborted) {
@@ -183,8 +206,7 @@ void app.whenReady().then(async () => {
         || (request.referrer && new URL(request.referrer).origin !== origin)
         || (request.headers.has('origin') && request.headers.get('origin') !== origin)) return new Response(null, { status: 403 });
       try {
-        workspace ??= openWorkspace(attached, app.getPath('userData'), IS_PRODUCTION_BUNDLE, lifetime.signal);
-        return await (await workspace).request(request);
+        return await (await ensureWorkspace(attached, lifetime.signal)).request(request);
       } catch (cause) {
         return Response.json({ code: 503, message: cause instanceof Error ? cause.message : String(cause) }, { status: 503 });
       }
@@ -213,6 +235,8 @@ app.on('before-quit', (event) => {
   void (async () => {
     try {
       await detach();
+      await Promise.allSettled([...pendingDetaches]);
+      await closeActiveWorkspaces();
       const activeBridge = bridge;
       bridge = undefined;
       activeBridge?.unregister();

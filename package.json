@@ -74,15 +74,15 @@
     "postcss-pxtorem": "^6.1.0",
     "typescript": "^7.0.2",
     "@electron/packager": "20.3.0",
-    "electron": "45.7.0",
+    "electron": "45.8.2",
     "esbuild": "0.28.2",
     "vite": "8.3.8",
     "bun": "1.4.5",
     "pngjs": "^7.0.0",
     "yaml": "^2.9.1",
     "@types/node": "^24.19.2",
-    "@nimiplatform/app-tools": "^0.17.0",
-    "@nimiplatform/nimi-coding": "0.7.1"
+    "@nimiplatform/app-tools": "^0.18.0",
+    "@nimiplatform/nimi-coding": "^0.7.1"
   },
   "version": "2.0.6",
   "private": true,
@@ -90,9 +90,9 @@
     "node": ">=24.24.0 <25.0.0"
   },
   "dependencies": {
-    "@nimiplatform/app-shell": "^0.26.0",
-    "@nimiplatform/sdk": "^0.26.0",
-    "@nimiplatform/kit": "^0.26.0"
+    "@nimiplatform/app-shell": "^0.27.0",
+    "@nimiplatform/sdk": "^0.27.0",
+    "@nimiplatform/kit": "^0.27.0"
   },
   "main": "dist-electron/main.js"
 }

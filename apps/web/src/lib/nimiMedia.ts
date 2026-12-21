@@ -10,14 +10,38 @@ import useWorkspaceFiles from "./workspaceFiles";
 
 type Medium = "image" | "video" | "audio";
 type Input = NodeImageRequest | NodeVideoRequest | NodeAudioRequest;
-type Task = { directory: string; outputDirectory: string; medium: Medium; nodeId?: string; canvasPath?: string };
+type Task = { directory: string; outputDirectory: string; medium: Medium; nodeId?: string; canvasPath?: string; cancelled?: boolean };
 const contracts = { image: "image.generate", video: "video.generate", audio: "audio.synthesize" } as const;
 const fallbacks = { image: "Image Generation", video: "Video Generation", audio: "Voiceover Speech" } as const;
 const localImageSizes = ["1K", "2K", "4K"] as const;
-const localImageRatios = ["16:9", "9:16", "1:1", "4:3", "3:4", "2:1", "4:1"] as const;
+const localImageRatios = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "2:1", "4:1"] as const;
+const cancelledTasks = new Set<string>();
 
-function imageCapabilityProfile(selection: NimiAIConfigEffectiveSelection | undefined) {
-  const profile =
+function rememberCancelledTask(id: string) {
+  cancelledTasks.add(id);
+  if (cancelledTasks.size > 1000) {
+    const oldest = cancelledTasks.values().next().value;
+    if (oldest) cancelledTasks.delete(oldest);
+  }
+}
+
+function isCancelledTask(id: string, options?: NodeMediaTaskOptions, task?: Task | null): boolean {
+  return Boolean(task?.cancelled || cancelledTasks.has(id) || options?.isCancelled?.());
+}
+
+function createCancelError(): DOMException {
+  return new DOMException("生成已取消", "AbortError");
+}
+
+function isNotFoundReason(cause: unknown): boolean {
+  const code = String((cause as { reasonCode?: string })?.reasonCode ?? "")
+    .toLowerCase()
+    .replaceAll("_", "-");
+  return code === "app-storage-entry-not-found" || code === "not-found" || code === "ai-media-job-not-found";
+}
+
+function rawCapabilityProfile(selection: NimiAIConfigEffectiveSelection | undefined) {
+  return (
     selection?.capabilityProfile ??
     (selection?.resource?.oneofKind === "local"
       ? selection.resource.local.capabilityProfile
@@ -25,15 +49,23 @@ function imageCapabilityProfile(selection: NimiAIConfigEffectiveSelection | unde
         ? selection.resource.cloud.target.capabilityProfile
         : selection?.resource?.oneofKind === "external"
           ? selection.resource.external.target.capabilityProfile
-          : undefined);
+          : undefined)
+  );
+}
+
+function imageCapabilityProfile(selection: NimiAIConfigEffectiveSelection | undefined) {
+  const profile = rawCapabilityProfile(selection);
   return profile?.detail?.oneofKind === "image" ? profile.detail.image : undefined;
 }
 
 export function imageModelOptionsForSelection(selection: NimiAIConfigEffectiveSelection | undefined): Pick<NodeMediaModel, "imageSizes" | "imageRatios"> {
-  if (selection?.resource?.oneofKind === "local") {
-    return { imageSizes: [...localImageSizes], imageRatios: [...localImageRatios] };
-  }
   const profile = imageCapabilityProfile(selection);
+  if (selection?.resource?.oneofKind === "local") {
+    return {
+      imageSizes: profile?.supportedSizes.length ? [...profile.supportedSizes] : [...localImageSizes],
+      imageRatios: profile?.supportedAspectRatios.length ? [...profile.supportedAspectRatios] : [...localImageRatios],
+    };
+  }
   return {
     ...(profile?.supportedSizes.length ? { imageSizes: [...profile.supportedSizes] } : {}),
     ...(profile?.supportedAspectRatios.length ? { imageRatios: [...profile.supportedAspectRatios] } : {}),
@@ -49,9 +81,16 @@ export function buildImageGenerateSpec(
   value: Pick<NodeImageRequest, "prompt" | "size" | "ratio"> & { negativePrompt?: string },
   referenceIds: readonly string[] = [],
 ): Extract<NimiLocalAppScenarioJobSpec, { type: "image-generate" }> {
-  const profile = imageCapabilityProfile(selection);
+  const capabilityProfile = rawCapabilityProfile(selection);
+  const profile = capabilityProfile?.detail?.oneofKind === "image" ? capabilityProfile.detail.image : undefined;
   let size = value.size ?? "",
     aspectRatio = value.ratio ?? "";
+  if (profile?.supportedAspectRatios.length && aspectRatio && !profile.supportedAspectRatios.includes(aspectRatio)) {
+    throw new Error(`当前图片模型不支持比例 ${aspectRatio}，可选：${profile.supportedAspectRatios.join("、")}`);
+  }
+  if (profile?.supportedSizes.length && size && !profile.supportedSizes.includes(size)) {
+    throw new Error(`当前图片模型不支持分辨率 ${size}，可选：${profile.supportedSizes.join("、")}`);
+  }
   if (selection?.resource?.oneofKind === "local") {
     if (size || aspectRatio) {
       let longEdge: number;
@@ -75,7 +114,12 @@ export function buildImageGenerateSpec(
         if (!ratio || !Number(ratio[1]) || !Number(ratio[2])) throw new Error("请选择有效的图片长宽比和分辨率");
         const r = Number(ratio[1]) / Number(ratio[2]);
         const clampedLong = alignLocalImageDimension(longEdge);
-        size = r >= 1 ? `${clampedLong}x${alignLocalImageDimension(clampedLong / r)}` : `${alignLocalImageDimension(clampedLong * r)}x${clampedLong}`;
+        const rawShort = r >= 1 ? clampedLong / r : clampedLong * r;
+        if (rawShort < 64) {
+          throw new Error(`当前图片模型无法在 ${size || "1K"} 分辨率下保持比例 ${aspectRatio}`);
+        }
+        const alignedShort = alignLocalImageDimension(rawShort);
+        size = r >= 1 ? `${clampedLong}x${alignedShort}` : `${alignedShort}x${clampedLong}`;
       } else if (parsedSize) {
         size = `${alignLocalImageDimension(parsedSize[0])}x${alignLocalImageDimension(parsedSize[1])}`;
       } else {
@@ -84,6 +128,14 @@ export function buildImageGenerateSpec(
       }
     }
     aspectRatio = "";
+  } else {
+    const ignored = capabilityProfile?.silentIgnoreFields ?? [];
+    if (aspectRatio && ignored.some((field) => field === "aspectRatio" || field === "aspect_ratio")) {
+      throw new Error(`当前图片模型不支持设置比例 ${aspectRatio}`);
+    }
+    if (size && ignored.includes("size")) {
+      throw new Error(`当前图片模型不支持设置分辨率 ${size}`);
+    }
   }
   const negativePrompt = profile?.supportsNegativePrompt === false ? "" : (value.negativePrompt ?? "");
   const inputs: NimiMediaInputItem[] = referenceIds.map((artifactId) => ({
@@ -242,9 +294,10 @@ export async function generateMedia<T extends Medium>(medium: T, input: Input, w
   const signal = AbortSignal.any([wait, scope.signal]);
   const id = options.taskId ?? crypto.randomUUID();
   const slotId = modelSlots[medium];
+  if (isCancelledTask(id, options)) throw createCancelError();
   if (input.providerId !== "nimi" || input.modelId !== slotId) throw Object.assign(new Error("请重新选择媒体模型"), { mediaTaskRejected: true });
   const spec = await specFor(scope, medium, input, signal).catch((cause: unknown) => {
-    if (signal.aborted) throw cause;
+    if (signal.aborted || isCancelledTask(id, options)) throw cause;
     throw Object.assign(cause instanceof Error ? cause : new Error(String(cause)), { mediaTaskRejected: true });
   });
   const task: Task = {
@@ -254,8 +307,13 @@ export async function generateMedia<T extends Medium>(medium: T, input: Input, w
     ...(options.nodeId ? { nodeId: options.nodeId } : {}),
     ...(options.canvasPath ? { canvasPath: options.canvasPath } : {}),
   };
+  if (isCancelledTask(id, options)) throw createCancelError();
   signal.throwIfAborted();
   await scope.client.storage.writeJson(key(id), task);
+  if (isCancelledTask(id, options)) {
+    await scope.client.storage.writeJson(key(id), { ...task, cancelled: true }).catch(() => undefined);
+    throw createCancelError();
+  }
   signal.throwIfAborted();
   const result = await scope.client.ai.scenarioJobs.submit(spec, { clientSubmissionId: id, selection: { slotId } }).catch((cause: unknown) => {
     const code = String((cause as { reasonCode?: string })?.reasonCode ?? "")
@@ -263,19 +321,26 @@ export async function generateMedia<T extends Medium>(medium: T, input: Input, w
       .replaceAll("_", "-");
     if (
       !signal.aborted &&
+      !isCancelledTask(id, options) &&
       cause instanceof Error &&
       ["ai-input-invalid", "ai-media-option-unsupported", "sdk-local-app-input-invalid", "ai-route-unsupported"].includes(code)
     )
       Object.assign(cause, { mediaTaskRejected: true });
     throw cause;
   });
-  if (options.isCancelled?.()) await scope.client.ai.scenarioJobs.cancel(result.job.jobId, "User canceled this shot");
-  return (await collect(scope, task, id, result.job, signal, options)) as { mediaType: T; path: string; mimeType: string }[];
+  if (isCancelledTask(id, options) || (!options.taskId && wait.aborted)) {
+    await scope.client.storage.writeJson(key(id), { ...task, cancelled: true }).catch(() => undefined);
+    await scope.client.ai.scenarioJobs.cancel(result.job.jobId, "User canceled this shot").catch(() => undefined);
+    throw createCancelError();
+  }
+  signal.throwIfAborted();
+  return (await collect(scope, task, id, result.job, signal, options, !options.taskId ? wait : undefined)) as { mediaType: T; path: string; mimeType: string }[];
 }
 
 export async function resumeMedia(directory: string, id: string, wait: AbortSignal, options?: NodeMediaTaskOptions) {
   const scope = currentScope(),
     signal = AbortSignal.any([wait, scope.signal]);
+  if (isCancelledTask(id, options)) throw createCancelError();
   const { value } = await scope.client.storage.readJson(key(id));
   const task = value as Task | null;
   if (
@@ -285,7 +350,9 @@ export async function resumeMedia(directory: string, id: string, wait: AbortSign
     (options?.canvasPath && options.canvasPath !== task.canvasPath)
   )
     throw new Error("此生成任务不属于当前项目节点");
+  if (isCancelledTask(id, options, task)) throw createCancelError();
   const { job } = await scope.client.ai.scenarioJobs.lookupSubmission(id).catch(async (cause: unknown) => {
+    if (isCancelledTask(id, options, task)) throw createCancelError();
     signal.throwIfAborted();
     const code = String((cause as { reasonCode?: string })?.reasonCode ?? "")
       .toLowerCase()
@@ -296,26 +363,41 @@ export async function resumeMedia(directory: string, id: string, wait: AbortSign
     }
     throw cause;
   });
+  if (isCancelledTask(id, options, task)) throw createCancelError();
   signal.throwIfAborted();
   return collect(scope, task, id, job, signal, options ?? {});
 }
 
-async function collect(scope: NimiAppScope, task: Task, id: string, job: NimiLocalAppScenarioJob, signal: AbortSignal, options: NodeMediaTaskOptions) {
+async function collect(
+  scope: NimiAppScope,
+  task: Task,
+  id: string,
+  job: NimiLocalAppScenarioJob,
+  signal: AbortSignal,
+  options: NodeMediaTaskOptions,
+  cancelSignal?: AbortSignal,
+) {
+  if (isCancelledTask(id, options, task)) throw createCancelError();
   signal.throwIfAborted();
   if (["submitted", "queued", "running"].includes(job.status)) {
     await options.onStatus?.({ taskId: id, state: "running", resumable: true, nodeId: task.nodeId, canvasPath: task.canvasPath });
   }
+  if (isCancelledTask(id, options, task)) throw createCancelError();
   const scenarioTypes = { image: ScenarioType.IMAGE_GENERATE, video: ScenarioType.VIDEO_GENERATE, audio: ScenarioType.SPEECH_SYNTHESIZE };
   const { artifacts } = await observeNimiRuntimeScenarioJob({
     ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai),
     jobId: job.jobId,
     scenarioType: scenarioTypes[task.medium],
     signal,
+    ...(cancelSignal ? { cancelSignal } : {}),
   });
+  if (isCancelledTask(id, options, task)) throw createCancelError();
+  signal.throwIfAborted();
   if (!artifacts.length) throw new Error("镜头任务没有生成文件");
   const files = useWorkspaceFiles(task.directory);
   let parent = "";
   for (const part of task.outputDirectory.split("/")) {
+    if (isCancelledTask(id, options, task)) throw createCancelError();
     signal.throwIfAborted();
     parent = parent ? parent + "/" + part : part;
     try {
@@ -336,10 +418,12 @@ async function collect(scope: NimiAppScope, task: Task, id: string, job: NimiLoc
   };
   const results = [];
   for (const artifact of artifacts) {
+    if (isCancelledTask(id, options, task)) throw createCancelError();
     signal.throwIfAborted();
     if (!extensions[artifact.mimeType] || !artifact.mimeType.startsWith(task.medium + "/")) throw new Error("生成文件与节点类型不一致");
     const path = `${task.outputDirectory}/${id}-${artifact.sha256}.${extensions[artifact.mimeType]}`;
     const { bytes } = await scope.client.ai.artifacts.read(artifact.artifactId);
+    if (isCancelledTask(id, options, task)) throw createCancelError();
     signal.throwIfAborted();
     try {
       await files.write(path, new Uint8Array(bytes).buffer, true, signal);
@@ -351,14 +435,39 @@ async function collect(scope: NimiAppScope, task: Task, id: string, job: NimiLoc
     }
     results.push({ mediaType: task.medium, path, mimeType: artifact.mimeType });
   }
+  if (isCancelledTask(id, options, task)) throw createCancelError();
   signal.throwIfAborted();
   return results;
 }
 
 export async function cancelMedia(directory: string, id: string) {
   const scope = currentScope();
-  const { value } = await scope.client.storage.readJson(key(id));
-  if ((value as Task | null)?.directory !== directory) throw new Error("此任务不属于当前工作区");
-  const { job } = await scope.client.ai.scenarioJobs.lookupSubmission(id);
-  await scope.client.ai.scenarioJobs.cancel(job.jobId, "User canceled this shot");
+  rememberCancelledTask(id);
+  const stored = await scope.client.storage.readJson(key(id)).catch((cause: unknown) => {
+    if (isNotFoundReason(cause)) return { value: null };
+    throw cause;
+  });
+  const task = stored.value as Task | null;
+  if (task) {
+    if (task.directory !== directory) {
+      cancelledTasks.delete(id);
+      throw new Error("此任务不属于当前工作区");
+    }
+    if (!task.cancelled) {
+      await scope.client.storage.writeJson(key(id), { ...task, cancelled: true });
+    }
+  }
+  const lookup = await scope.client.ai.scenarioJobs.lookupSubmission(id).catch((cause: unknown) => {
+    if (isNotFoundReason(cause)) return null;
+    throw cause;
+  });
+  if (!lookup) return;
+  if (["submitted", "queued", "running"].includes(lookup.job.status)) {
+    await scope.client.ai.scenarioJobs.cancel(lookup.job.jobId, "User canceled this shot").catch((cause: unknown) => {
+      if (isNotFoundReason(cause)) return;
+      const status = String((cause as { details?: { scenarioJobStatus?: string } })?.details?.scenarioJobStatus ?? "").toUpperCase();
+      if (["CANCELED", "FAILED", "TIMEOUT", "COMPLETED"].includes(status)) return;
+      throw cause;
+    });
+  }
 }

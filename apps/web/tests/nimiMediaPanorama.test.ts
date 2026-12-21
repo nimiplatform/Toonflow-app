@@ -3,17 +3,21 @@ import { ref, shallowRef } from "vue";
 import type { NimiAIConfigEffectiveSelection } from "@nimiplatform/sdk/ai";
 import type { NodeMediaModel } from "@toonflow/nodes-scaffold/runtime";
 
+const writtenPaths: string[] = [];
+
 // Avoid browser-only Pinia/i18n side effects when importing nimiMedia in unit tests.
 mock.module("../src/lib/workspaceFiles", () => ({
   default: () => ({
     read: async () => new ArrayBuffer(0),
     mkdir: async () => undefined,
-    write: async () => undefined,
+    write: async (path: string) => {
+      writtenPaths.push(path);
+    },
   }),
 }));
 
 const { useImageModelForm } = await import("@toonflow/node-shared/useModelForm");
-const { buildImageGenerateSpec, generateMedia, imageModelOptionsForSelection, listMedia } = await import("../src/lib/nimiMedia.ts");
+const { buildImageGenerateSpec, cancelMedia, generateMedia, imageModelOptionsForSelection, listMedia, resumeMedia } = await import("../src/lib/nimiMedia.ts");
 const { setNimiShell } = await import("../src/lib/nimiAi.ts");
 
 function makeLocalImageSelection(options: { supportsNegativePrompt?: boolean } = {}): NimiAIConfigEffectiveSelection {
@@ -64,6 +68,7 @@ function makeCloudImageSelection(options: {
   supportedSizes?: string[];
   supportedAspectRatios?: string[];
   supportsNegativePrompt?: boolean;
+  silentIgnoreFields?: string[];
 } = {}): NimiAIConfigEffectiveSelection {
   return {
     capabilityContract: "image.generate",
@@ -95,7 +100,7 @@ function makeCloudImageSelection(options: {
           capabilityProfile: {
             wireDialect: "gemini.images",
             inputRoles: [],
-            silentIgnoreFields: [],
+            silentIgnoreFields: options.silentIgnoreFields ?? [],
             detail: {
               oneofKind: "image",
               image: {
@@ -143,6 +148,7 @@ describe("useImageModelForm panorama ratio preservation", () => {
   it("preserves 2:1 and 4:1 panorama ratios for local SD models returned by imageModelOptionsForSelection", () => {
     const localOptions = imageModelOptionsForSelection(makeLocalImageSelection());
     expect(localOptions.imageSizes).toEqual(["1K", "2K", "4K"]);
+    expect(localOptions.imageRatios).toContain("21:9");
     expect(localOptions.imageRatios).toContain("2:1");
     expect(localOptions.imageRatios).toContain("4:1");
     expect(localOptions.imageRatios).toContain("16:9");
@@ -166,7 +172,7 @@ describe("useImageModelForm panorama ratio preservation", () => {
     }
   });
 
-  it("keeps standard image node initialization at 16:9 and enforces explicit model allowlists", () => {
+  it("keeps standard image node initialization at 16:9, preserves saved Nimi wide ratios/sizes, and keeps non-Nimi allowlist resets", () => {
     const standardData = ref({ model: '["nimi","image"]', other: {}, size: "", ratio: "16:9" });
     const standardModel = shallowRef<NodeMediaModel | undefined>(undefined);
     const { ratioOptions: standardRatios } = useImageModelForm(standardData, standardModel);
@@ -181,11 +187,11 @@ describe("useImageModelForm panorama ratio preservation", () => {
     expect(standardData.value.ratio).toBe("16:9");
     expect(standardRatios.value).toEqual(["16:9"]);
 
-    // Switching to a model with an explicit restrictive ratio list still resets unsupported ratios.
-    const restrictedData = ref({ model: '["nimi","image"]', other: {}, size: "2K", ratio: "2:1" });
-    const restrictedModel = shallowRef<NodeMediaModel | undefined>(undefined);
-    useImageModelForm(restrictedData, restrictedModel);
-    restrictedModel.value = {
+    // Existing project wide ratio & size on a Nimi slot must NOT be silently overwritten when the selected model is restrictive.
+    const nimiRestrictedData = ref({ model: '["nimi","image"]', other: {}, size: "4K", ratio: "2:1" });
+    const nimiRestrictedModel = shallowRef<NodeMediaModel | undefined>(undefined);
+    useImageModelForm(nimiRestrictedData, nimiRestrictedModel);
+    nimiRestrictedModel.value = {
       type: "image",
       providerId: "nimi",
       providerLabel: "Nimi",
@@ -194,7 +200,23 @@ describe("useImageModelForm panorama ratio preservation", () => {
       imageSizes: ["1K", "2K"],
       imageRatios: ["1:1", "16:9", "9:16"],
     };
-    expect(restrictedData.value.ratio).toBe("16:9");
+    expect(nimiRestrictedData.value.ratio).toBe("2:1");
+    expect(nimiRestrictedData.value.size).toBe("4K");
+
+    // Non-Nimi upstream providers keep explicit allowlist reset behavior.
+    const nonNimiData = ref({ model: '["custom","img"]', other: {}, size: "2K", ratio: "2:1" });
+    const nonNimiModel = shallowRef<NodeMediaModel | undefined>(undefined);
+    useImageModelForm(nonNimiData, nonNimiModel);
+    nonNimiModel.value = {
+      type: "image",
+      providerId: "custom",
+      providerLabel: "Custom",
+      modelId: "img",
+      label: "Restricted Custom",
+      imageSizes: ["1K", "2K"],
+      imageRatios: ["1:1", "16:9", "9:16"],
+    };
+    expect(nonNimiData.value.ratio).toBe("16:9");
   });
 });
 
@@ -255,6 +277,68 @@ describe("nimiMedia image request construction for local SD and cloud profiles",
 
     expect(() => buildImageGenerateSpec(localNoNeg, { prompt: "Invalid tier", size: "3K", ratio: "2:1" })).toThrow("请选择有效的图片长宽比和分辨率");
     expect(() => buildImageGenerateSpec(localNoNeg, { prompt: "Invalid ratio", size: "1K", ratio: "0:1" })).toThrow("请选择有效的图片长宽比和分辨率");
+    expect(() => buildImageGenerateSpec(localNoNeg, { prompt: "Extreme ratio", size: "1K", ratio: "20:1" })).toThrow("无法在 1K 分辨率下保持比例 20:1");
+  });
+
+  it("fails clearly without distorting when a model does not support the requested aspect ratio or size", async () => {
+    const restrictedCloud = makeCloudImageSelection({
+      supportedSizes: ["1K", "2K"],
+      supportedAspectRatios: ["1:1", "16:9", "9:16"],
+    });
+    expect(() => buildImageGenerateSpec(restrictedCloud, { prompt: "Panorama", size: "2K", ratio: "2:1" })).toThrow("当前图片模型不支持比例 2:1");
+    expect(() => buildImageGenerateSpec(restrictedCloud, { prompt: "Hi-res", size: "4K", ratio: "16:9" })).toThrow("当前图片模型不支持分辨率 4K");
+
+    const silentIgnoreCloud = makeCloudImageSelection({
+      supportedSizes: [],
+      supportedAspectRatios: [],
+      silentIgnoreFields: ["aspectRatio", "size"],
+    });
+    expect(() => buildImageGenerateSpec(silentIgnoreCloud, { prompt: "Wide", size: "", ratio: "4:1" })).toThrow("当前图片模型不支持设置比例 4:1");
+    expect(() => buildImageGenerateSpec(silentIgnoreCloud, { prompt: "Sized", size: "2K", ratio: "" })).toThrow("当前图片模型不支持设置分辨率 2K");
+
+    let submitCount = 0;
+    const fakeScope = {
+      signal: new AbortController().signal,
+      client: {
+        aiConfig: {
+          get: async () => ({ effectiveSelections: [restrictedCloud] }),
+        },
+        storage: {
+          writeJson: async () => undefined,
+        },
+        ai: {
+          scenarioJobs: {
+            submit: async () => {
+              submitCount += 1;
+              throw new Error("should not submit unsupported ratio");
+            },
+          },
+        },
+      },
+    };
+    setNimiShell({ scope: fakeScope } as unknown as Parameters<typeof setNimiShell>[0], false);
+    let caught: (Error & { mediaTaskRejected?: boolean }) | undefined;
+    try {
+      await generateMedia(
+        "image",
+        {
+          directory: "/project",
+          outputDirectory: "assets/node-unsupported",
+          providerId: "nimi",
+          modelId: "image",
+          prompt: "Wide panorama",
+          size: "2K",
+          ratio: "4:1",
+        },
+        new AbortController().signal,
+        { taskId: crypto.randomUUID() },
+      );
+    } catch (error) {
+      caught = error as Error & { mediaTaskRejected?: boolean };
+    }
+    expect(caught?.message).toContain("当前图片模型不支持比例 4:1");
+    expect(caught?.mediaTaskRejected).toBe(true);
+    expect(submitCount).toBe(0);
   });
 
   it("preserves cloud size and 2:1 / 4:1 aspectRatio and respects supportsNegativePrompt", () => {
@@ -400,5 +484,118 @@ describe("nimiMedia image request construction for local SD and cloud profiles",
       aspectRatio: "2:1",
       negativePrompt: "",
     });
+  });
+});
+
+describe("nimiMedia job cancellation guarantees", () => {
+  it("cancels cleanly before submit and never writes a completed asset when cancel races with submit", async () => {
+    writtenPaths.length = 0;
+    const storage = new Map<string, unknown>();
+    const canceledJobs: string[] = [];
+    let getCalls = 0;
+    const cloudSelection = makeCloudImageSelection({
+      supportedSizes: ["2K"],
+      supportedAspectRatios: ["16:9", "2:1"],
+    });
+
+    const notFound = (reasonCode: string) => Object.assign(new Error(reasonCode), { reasonCode });
+    let isCancelledFlag = false;
+    const taskIdBeforeSubmit = crypto.randomUUID();
+    const taskIdRaceSubmit = crypto.randomUUID();
+
+    const fakeScope = {
+      signal: new AbortController().signal,
+      client: {
+        aiConfig: {
+          get: async () => ({ effectiveSelections: [cloudSelection] }),
+        },
+        storage: {
+          readJson: async (k: string) => {
+            if (!storage.has(k)) throw notFound("APP_STORAGE_ENTRY_NOT_FOUND");
+            return { value: storage.get(k) };
+          },
+          writeJson: async (k: string, value: unknown) => {
+            storage.set(k, value);
+          },
+        },
+        ai: {
+          artifacts: {
+            read: async () => ({ bytes: new Uint8Array([1, 2, 3]) }),
+          },
+          scenarioJobs: {
+            lookupSubmission: async () => {
+              throw notFound("AI_MEDIA_JOB_NOT_FOUND");
+            },
+            submit: async (_spec: unknown, opts: { clientSubmissionId: string }) => {
+              if (opts.clientSubmissionId === taskIdRaceSubmit) {
+                // Simulate user cancelling while submit was in flight.
+                isCancelledFlag = true;
+              }
+              return { job: { jobId: `job-${opts.clientSubmissionId}`, status: "completed" } };
+            },
+            get: async () => {
+              getCalls += 1;
+              return {
+                job: {
+                  jobId: `job-${taskIdRaceSubmit}`,
+                  status: "completed",
+                  artifacts: [{ artifactId: "art-1", mimeType: "image/png", sha256: "abc" }],
+                },
+              };
+            },
+            cancel: async (jobId: string) => {
+              canceledJobs.push(jobId);
+              return { job: { jobId, status: "canceled" } };
+            },
+          },
+        },
+      },
+    };
+    setNimiShell({ scope: fakeScope } as unknown as Parameters<typeof setNimiShell>[0], false);
+
+    // 1. Cancel before task has even been stored/submitted must succeed without throwing NOT_FOUND.
+    await expect(cancelMedia("/project", taskIdBeforeSubmit)).resolves.toBeUndefined();
+    await expect(
+      generateMedia(
+        "image",
+        {
+          directory: "/project",
+          outputDirectory: "assets/node-cancel-pre",
+          providerId: "nimi",
+          modelId: "image",
+          prompt: "Shot canceled before submit",
+          size: "2K",
+          ratio: "16:9",
+        },
+        new AbortController().signal,
+        { taskId: taskIdBeforeSubmit },
+      ),
+    ).rejects.toThrow("生成已取消");
+
+    // 2. Cancel racing with submit must cancel the submitted job and NEVER enter collect() or write files.
+    await expect(
+      generateMedia(
+        "image",
+        {
+          directory: "/project",
+          outputDirectory: "assets/node-cancel-race",
+          providerId: "nimi",
+          modelId: "image",
+          prompt: "Shot canceled during submit",
+          size: "2K",
+          ratio: "16:9",
+        },
+        new AbortController().signal,
+        { taskId: taskIdRaceSubmit, isCancelled: () => isCancelledFlag },
+      ),
+    ).rejects.toThrow("生成已取消");
+
+    expect(canceledJobs).toEqual([`job-${taskIdRaceSubmit}`]);
+    expect(getCalls).toBe(0);
+    expect(writtenPaths).toEqual([]);
+
+    // 3. Attempting to resume a cancelled task must reject and never produce a completed shot.
+    await expect(resumeMedia("/project", taskIdRaceSubmit, new AbortController().signal)).rejects.toThrow("生成已取消");
+    expect(writtenPaths).toEqual([]);
   });
 });
