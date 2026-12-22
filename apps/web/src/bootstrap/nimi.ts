@@ -8,23 +8,20 @@ export function mountNimi(shell: NimiShellElement, remote: boolean) {
   let mountedView: string | undefined;
   let disposeProduct: (() => void) | undefined;
 
-  const changed = () => {
-    const state = shell.snapshot;
-    nimiRuntimeOnline.value = state.runtime.status === "connected";
-    const view = remote
-      ? state.webView?.viewKey
-      : state.identity.status === "signed-in"
-        ? state.identity.viewKey
-        : undefined;
-    if (mountedView && (view !== mountedView || product.hidden)) {
+  const onEvent = () => {
+    const { revoked, view } = shell.snapshot;
+    const viewKey = revoked ? undefined : view?.viewKey;
+    const online = !revoked && !!view?.scope && !view.scope.signal.aborted;
+    nimiRuntimeOnline.value = online;
+    if (mountedView && (viewKey !== mountedView || product.hidden)) {
       product.hidden = true;
       disposeProduct?.();
       disposeProduct = undefined;
-      if (view && state.runtime.status === "connected") window.location.reload();
+      if (online) window.location.reload();
       return;
     }
-    if (view && !mountedView && state.runtime.status === "connected") {
-      mountedView = view;
+    if (viewKey && !mountedView && online) {
+      mountedView = viewKey;
       void import("../main")
         .then(({ disposeCreationApp }) => {
           if (product.hidden) disposeCreationApp();
@@ -36,7 +33,6 @@ export function mountNimi(shell: NimiShellElement, remote: boolean) {
     }
   };
 
-  const onEvent = () => queueMicrotask(changed);
   shell.addEventListener("nimi:ready", onEvent);
   shell.addEventListener("nimi:state-change", onEvent);
   shell.addEventListener("nimi:scope-change", onEvent);
