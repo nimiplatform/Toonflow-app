@@ -9,8 +9,7 @@
     "url": "git+https://github.com/HBAI-Ltd/Toonflow-app.git"
   },
   "bugs": {
-    "url": "https://github.com/HBAI-Ltd/Toonflow-app/issues",
-    "email": "ltlctools@outlook.com"
+    "url": "https://github.com/nimiplatform/Toonflow-app/issues"
   },
   "type": "module",
   "packageManager": "pnpm@10.34.9",

@@ -1,3 +1,9 @@
+> **Nimi 独立适配版** · 原项目 [HBAI-Ltd/Toonflow-app](https://github.com/HBAI-Ltd/Toonflow-app)
+>
+> 本分支由 Nimi 维护，并非原项目官方发行，也不代表原项目方背书。[向 Nimi 反馈本版问题](https://github.com/nimiplatform/Toonflow-app/issues)。
+>
+> 欢迎原项目方接续维护。即使许可允许继续使用，我们也会按原项目方的意愿撤下适配版。[开源适配原则](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.zh-CN.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=200&section=header&text=Toonflow&fontSize=90&fontColor=ffffff&animation=fadeIn&fontAlignY=50" alt="Toonflow" width="100%" />
 
 <p>
@@ -210,7 +216,7 @@ https://github.com/user-attachments/assets/56d81114-7521-454c-9ec9-972567eddda9
   <img src="./docs/images/businessQr.png" alt="商务合作微信二维码" width="200" />
 </p>
 
-<p align="center"><sub>此联系方式仅用于商务合作接洽，不提供问题答疑。使用问题欢迎在交流群交流，需求与 BUG 可通过反馈表提交。感谢理解。</sub></p>
+<p align="center"><sub>此联系方式仅用于商务合作接洽，不提供问题答疑。Nimi 适配版问题请<a href="https://github.com/nimiplatform/Toonflow-app/issues">向 Nimi 反馈</a>。原版使用问题欢迎在交流群交流，需求与 BUG 可通过反馈表提交。感谢理解。</sub></p>
 
 </details>
 
