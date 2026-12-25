@@ -80,7 +80,7 @@
     "pngjs": "^7.0.0",
     "yaml": "^2.9.1",
     "@types/node": "^24.19.2",
-    "@nimiplatform/app-tools": "^0.18.1",
+    "@nimiplatform/app-tools": "^0.18.4",
     "@nimiplatform/nimi-coding": "^0.7.1"
   },
   "version": "2.0.7",
